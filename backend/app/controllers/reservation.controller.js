@@ -171,6 +171,45 @@ export async function createReservation(req, res) {
   }
 }
 
+export async function getReservationOptions(req, res) {
+  try {
+    if (req.user.role === "maintenance") {
+      return res.status(403).json({ message: "Admin or requestor role required." });
+    }
+
+    const [vehicles, areas] = await Promise.all([
+      db.vehicle.findAll({
+        order: [
+          ["make", "ASC"],
+          ["model", "ASC"],
+          ["id", "ASC"],
+        ],
+      }),
+      db.area.findAll({
+        attributes: ["id", "name"],
+        order: [["name", "ASC"]],
+      }),
+    ]);
+
+    return res.json({
+      vehicles: vehicles.map((v) => ({
+        id: v.id,
+        category: v.category,
+        make: v.make,
+        model: v.model,
+        year: v.year,
+        areaAssigned: v.areaAssigned,
+        status: v.status,
+        passengerCapacity: v.passengerCapacity,
+      })),
+      areas,
+    });
+  } catch (err) {
+    logger.error(`Error loading reservation options: ${err.message}`);
+    return res.status(500).json({ message: err.message });
+  }
+}
+
 export async function listReservations(req, res) {
   try {
     if (req.user.role === "maintenance") {
@@ -181,7 +220,9 @@ export async function listReservations(req, res) {
     if (isSystemAdmin(req.user)) {
       whereClause = {};
     } else if (req.user.role === "area_admin") {
-      whereClause = { areaName: req.user.areaName };
+      whereClause = req.user.areaName
+        ? { [Op.or]: [{ areaName: req.user.areaName }, { requestorId: req.user.id }] }
+        : { requestorId: req.user.id };
     } else {
       whereClause = { requestorId: req.user.id };
     }
@@ -217,7 +258,7 @@ export async function getReservation(req, res) {
     }
 
     if (req.user.role === "area_admin") {
-      if (reservation.areaName === req.user.areaName) {
+      if (reservation.areaName === req.user.areaName || reservation.requestorId === req.user.id) {
         return res.json(reservation);
       }
       return res.status(404).json({ message: "Reservation not found." });
@@ -319,7 +360,10 @@ export async function cancelReservation(req, res) {
     let hasAccess = false;
     if (isSystemAdmin(req.user)) {
       hasAccess = true;
-    } else if (req.user.role === "area_admin" && reservation.areaName === req.user.areaName) {
+    } else if (
+      req.user.role === "area_admin" &&
+      (reservation.areaName === req.user.areaName || reservation.requestorId === req.user.id)
+    ) {
       hasAccess = true;
     } else if (req.user.role === "requestor" && reservation.requestorId === req.user.id) {
       hasAccess = true;

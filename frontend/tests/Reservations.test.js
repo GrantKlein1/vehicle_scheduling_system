@@ -3,23 +3,18 @@ import { mount } from "@vue/test-utils";
 import { vuetify } from "./testUtils.js";
 import Reservations from "../src/views/Reservations.vue";
 import * as reservationServices from "../src/services/reservationServices.js";
-import * as vehicleServices from "../src/services/vehicleServices.js";
 import * as destinationServices from "../src/services/destinationServices.js";
 import * as driverServices from "../src/services/driverServices.js";
-import * as areaServices from "../src/services/areaServices.js";
 import { setCurrentUser, clearCurrentUser } from "../src/config/session.js";
 
 vi.mock("../src/services/reservationServices.js", () => ({
   listReservations: vi.fn(),
+  getReservationOptions: vi.fn(),
   getReservation: vi.fn(),
   createReservation: vi.fn(),
   approveReservation: vi.fn(),
   denyReservation: vi.fn(),
   cancelReservation: vi.fn(),
-}));
-
-vi.mock("../src/services/vehicleServices.js", () => ({
-  listVehicles: vi.fn(),
 }));
 
 vi.mock("../src/services/destinationServices.js", () => ({
@@ -28,10 +23,6 @@ vi.mock("../src/services/destinationServices.js", () => ({
 
 vi.mock("../src/services/driverServices.js", () => ({
   listDrivers: vi.fn(),
-}));
-
-vi.mock("../src/services/areaServices.js", () => ({
-  listAreas: vi.fn(),
 }));
 
 describe("Feature 6 — Reservation Management Frontend", () => {
@@ -87,17 +78,17 @@ describe("Feature 6 — Reservation Management Frontend", () => {
     });
 
     reservationServices.listReservations.mockResolvedValue({ data: sampleReservations });
-    vehicleServices.listVehicles.mockResolvedValue({
-      data: [{ id: 1, make: "Ford", model: "Transit", year: 2022, areaAssigned: "Athletics", category: "Van" }],
+    reservationServices.getReservationOptions.mockResolvedValue({
+      data: {
+        vehicles: [{ id: 1, make: "Ford", model: "Transit", year: 2022, areaAssigned: "Athletics", category: "Van" }],
+        areas: [{ id: 1, name: "Athletics" }],
+      },
     });
     destinationServices.listDestinations.mockResolvedValue({
       data: [{ id: 1, name: "Edmond High School" }],
     });
     driverServices.listDrivers.mockResolvedValue({
       data: [{ id: 1, firstName: "Sam", lastName: "Driver" }],
-    });
-    areaServices.listAreas.mockResolvedValue({
-      data: [{ id: 1, name: "Athletics" }],
     });
   });
 
@@ -117,6 +108,8 @@ describe("Feature 6 — Reservation Management Frontend", () => {
     await new Promise((resolve) => setTimeout(resolve, 50));
 
     expect(wrapper.text()).toContain("No reservations yet.");
+    expect(wrapper.text()).toContain("Add Reservation");
+    expect(wrapper.text()).not.toContain("+ Request Vehicle");
   });
 
   it("Renders reservation items and filters by search text", async () => {

@@ -4,15 +4,14 @@ import { currentUser } from "../config/session.js";
 import { isSystemAdmin, isAreaAdmin } from "../config/roles.js";
 import {
   listReservations,
+  getReservationOptions,
   createReservation,
   approveReservation,
   denyReservation,
   cancelReservation,
 } from "../services/reservationServices.js";
-import { listVehicles } from "../services/vehicleServices.js";
 import { listDestinations } from "../services/destinationServices.js";
 import { listDrivers } from "../services/driverServices.js";
-import { listAreas } from "../services/areaServices.js";
 
 const reservations = ref([]);
 const vehicles = ref([]);
@@ -125,16 +124,17 @@ async function loadReservations() {
 
 async function loadSupportingData() {
   try {
-    const [vRes, dRes, drRes, aRes] = await Promise.allSettled([
-      listVehicles(),
+    const [optRes, dRes, drRes] = await Promise.allSettled([
+      getReservationOptions(),
       listDestinations(),
       listDrivers(),
-      listAreas(),
     ]);
-    if (vRes.status === "fulfilled") vehicles.value = vRes.value.data || [];
+    if (optRes.status === "fulfilled") {
+      vehicles.value = optRes.value.data?.vehicles || [];
+      areas.value = optRes.value.data?.areas || [];
+    }
     if (dRes.status === "fulfilled") destinations.value = dRes.value.data || [];
     if (drRes.status === "fulfilled") drivers.value = drRes.value.data || [];
-    if (aRes.status === "fulfilled") areas.value = aRes.value.data || [];
   } catch (err) {
     // optional catalogs silently fail if restricted
   }
@@ -322,11 +322,11 @@ onMounted(async () => {
       </div>
       <v-btn
         color="primary"
-        class="oc-cta font-weight-bold px-4"
-        prepend-icon="mdi-plus"
+        class="oc-cta"
+        type="button"
         @click="openCreateDialog"
       >
-        + Request Vehicle
+        Add Reservation
       </v-btn>
     </div>
 
@@ -369,7 +369,9 @@ onMounted(async () => {
             <v-list-item
               v-for="r in filteredReservations"
               :key="r.id"
-              :class="{ 'v-list-item--active bg-primary-lighten-5': r.id === selectedReservationId }"
+              :active="r.id === selectedReservationId"
+              color="primary"
+              rounded="lg"
               @click="selectReservation(r)"
             >
               <template #prepend>
@@ -697,3 +699,10 @@ onMounted(async () => {
     </v-snackbar>
   </v-container>
 </template>
+
+<style scoped>
+.reservations-view :deep(.v-card--variant-outlined) {
+  color: rgb(var(--v-theme-on-surface));
+  border-color: rgb(var(--v-theme-outline));
+}
+</style>

@@ -682,5 +682,59 @@ describe("Feature 6 — Reservation Management", () => {
       expect(res.status).toBe(404);
       expect(res.body.message).toBe("Reservation not found.");
     });
+
+    it("Area admin sees and can cancel own reservation for another area's vehicle, but cannot approve it", async () => {
+      const athletics = await createArea("Athletics");
+      const support = await createArea("Support Central");
+      const { token: areaToken, user: areaAdmin } = await signIn("area_admin", {
+        areaId: athletics.id,
+      });
+      const supportVehicle = await createTestVehicle({ areaAssigned: support.name });
+
+      const createRes = await authed(areaToken).post("/vehicleScheduling/reservations").send({
+        vehicleId: supportVehicle.id,
+        destinationName: "Away Game",
+        start: "2026-11-02T08:00:00Z",
+        end: "2026-11-02T12:00:00Z",
+        areaName: support.name,
+      });
+      expect(createRes.status).toBe(201);
+      const createdId = createRes.body.id;
+      expect(createRes.body.requestorId).toBe(areaAdmin.id);
+
+      const listRes = await authed(areaToken).get("/vehicleScheduling/reservations");
+      expect(listRes.status).toBe(200);
+      expect(listRes.body.some((r) => r.id === createdId)).toBe(true);
+
+      const getRes = await authed(areaToken).get(`/vehicleScheduling/reservations/${createdId}`);
+      expect(getRes.status).toBe(200);
+      expect(getRes.body.id).toBe(createdId);
+
+      const approveRes = await authed(areaToken).post(
+        `/vehicleScheduling/reservations/${createdId}/approve`
+      );
+      expect(approveRes.status).toBe(403);
+
+      const cancelRes = await authed(areaToken).post(
+        `/vehicleScheduling/reservations/${createdId}/cancel`
+      );
+      expect(cancelRes.status).toBe(200);
+      expect(cancelRes.body.status).toBe("cancelled");
+    });
+
+    it("Requestor can fetch reservation dropdown options (vehicles and areas)", async () => {
+      const { token: reqToken } = await signIn("requestor");
+      const { token: maintToken } = await signIn("maintenance");
+      const area = await createArea("Athletics");
+      const vehicle = await createTestVehicle({ areaAssigned: area.name });
+
+      const res = await authed(reqToken).get("/vehicleScheduling/reservations/options");
+      expect(res.status).toBe(200);
+      expect(res.body.vehicles.some((v) => v.id === vehicle.id)).toBe(true);
+      expect(res.body.areas.some((a) => a.name === area.name)).toBe(true);
+
+      const maintRes = await authed(maintToken).get("/vehicleScheduling/reservations/options");
+      expect(maintRes.status).toBe(403);
+    });
   });
 });
