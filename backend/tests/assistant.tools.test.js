@@ -386,6 +386,106 @@ describe("Feature 9 — AI Assistant", () => {
     });
   });
 
+  describe("explain_vehicle_block", () => {
+    const window = {
+      start: "2026-11-20 10:00",
+      end: "2026-11-20 14:00",
+    };
+
+    it("Reports a single overlapping reservation without notes", async () => {
+      const { user: jane } = await signIn("requestor");
+      const vehicle = await createVehicle({ year: 2021, make: "Honda", model: "Odyssey" });
+      const reservation = await createReservation(jane, vehicle, {
+        status: "approved",
+        destinationName: "Campus North",
+        notes: "SECRET-NOTES",
+        start: new Date("2026-11-20 08:00"),
+        end: new Date("2026-11-20 12:00"),
+      });
+
+      const res = await tool(signToolToken(jane.id))
+        .post("explain_vehicle_block")
+        .send({ ...window, vehicleId: vehicle.id });
+
+      expect(res.status).toBe(200);
+      expect(res.body).toEqual({
+        reason: "overlap",
+        vehicleName: "2021 Honda Odyssey",
+        reservation: {
+          id: reservation.id,
+          status: "approved",
+          start: reservation.start.toISOString(),
+          end: reservation.end.toISOString(),
+          destinationName: "Campus North",
+        },
+      });
+      expect(res.body.reservation).not.toHaveProperty("notes");
+      expect(JSON.stringify(res.body)).not.toContain("SECRET-NOTES");
+    });
+
+    it("Reports in repair status without requiring a reservation", async () => {
+      const { user: jane } = await signIn("requestor");
+      const vehicle = await createVehicle({ status: "in_repair", year: 2018, make: "Ford", model: "Transit" });
+      await createReservation(jane, vehicle, {
+        status: "approved",
+        start: new Date("2026-11-20 08:00"),
+        end: new Date("2026-11-20 18:00"),
+      });
+
+      const res = await tool(signToolToken(jane.id))
+        .post("explain_vehicle_block")
+        .send({ ...window, vehicleId: vehicle.id });
+
+      expect(res.status).toBe(200);
+      expect(res.body).toEqual({
+        reason: "status",
+        vehicleName: "2018 Ford Transit",
+        status: "in_repair",
+      });
+    });
+
+    it("Returns none for a free vehicle", async () => {
+      const { user: jane } = await signIn("requestor");
+      const vehicle = await createVehicle({ status: "available" });
+
+      const res = await tool(signToolToken(jane.id))
+        .post("explain_vehicle_block")
+        .send({ ...window, vehicleId: vehicle.id });
+
+      expect(res.status).toBe(200);
+      expect(res.body).toEqual({
+        reason: "none",
+        vehicleName: "2020 Ford Transit",
+      });
+    });
+
+    it("Rejects maintenance callers", async () => {
+      const { user } = await signIn("maintenance");
+      const names = manifestForRole(user).map((entry) => entry.name);
+      expect(names).not.toContain("explain_vehicle_block");
+
+      const res = await tool(signToolToken(user.id))
+        .post("explain_vehicle_block")
+        .send({ ...window, category: "Van" });
+      expect(res.status).toBe(403);
+      expect(res.body).toEqual({ message: "You do not have access to this information." });
+    });
+
+    it("Allows requestors to explain by category", async () => {
+      const { user: jane } = await signIn("requestor");
+      await createVehicle({ status: "out_of_service", year: 2017, make: "Dodge", model: "Caravan" });
+
+      const res = await tool(signToolToken(jane.id))
+        .post("explain_vehicle_block")
+        .send({ ...window, category: "Van" });
+
+      expect(res.status).toBe(200);
+      expect(res.body.reason).toBe("status");
+      expect(res.body.vehicleName).toBe("2017 Dodge Caravan");
+      expect(res.body.status).toBe("out_of_service");
+    });
+  });
+
   describe("US-9.4", () => {
     it("Draft reservation does not create a row", async () => {
       const { user: jane } = await signIn("requestor", { fName: "Jane", lName: "Doe" });

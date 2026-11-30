@@ -145,4 +145,24 @@ describe("Feature 9 — trip form", () => {
     expect(res.status).toBe(403);
     expect(res.body.message).toBe("You do not have access to this information.");
   });
+
+  it("Includes block when no vehicles are available", async () => {
+    const { token } = await signIn("requestor");
+    await createVehicle({ status: "in_repair" });
+
+    const res = await postTrip(token, {
+      ...WINDOW,
+      destinationName: "Memorial Road",
+      category: "Van",
+      passengers: 2,
+    });
+    expect(res.status).toBe(200);
+    expect(res.body.vehicles).toEqual([]);
+    expect(res.body.draft).toBeNull();
+    expect(res.body.block).toEqual({
+      reason: "status",
+      vehicleName: "2020 Ford Transit",
+      status: "in_repair",
+    });
+  });
 });

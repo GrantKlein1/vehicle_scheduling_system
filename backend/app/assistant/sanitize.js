@@ -170,3 +170,38 @@ export function sanitizeChatMessages(messages) {
   }
   return limited;
 }
+
+const MODEL_MESSAGE_LIMIT = 6;
+const MODEL_ASSISTANT_MAX = 400;
+
+function trimAssistantContent(content) {
+  if (typeof content !== "string" || content.length <= MODEL_ASSISTANT_MAX) {
+    return content;
+  }
+  for (let index = 20; index < content.length; index += 1) {
+    const ch = content[index];
+    if (ch === "." || ch === "!" || ch === "?") {
+      return content.slice(0, index + 1);
+    }
+  }
+  return content.slice(0, MODEL_ASSISTANT_MAX);
+}
+
+/**
+ * Forward at most the last six chat turns to the model, shortening long assistant replies.
+ */
+export function trimMessagesForModel(messages) {
+  if (!Array.isArray(messages)) {
+    return [];
+  }
+  const tail = messages.slice(-MODEL_MESSAGE_LIMIT);
+  return tail.map((message) => {
+    if (message?.role === "assistant") {
+      return {
+        role: "assistant",
+        content: trimAssistantContent(message.content),
+      };
+    }
+    return message;
+  });
+}

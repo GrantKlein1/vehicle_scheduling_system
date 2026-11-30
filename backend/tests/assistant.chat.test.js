@@ -8,6 +8,7 @@ import request from "supertest";
 import app from "../server.js";
 import { signToolToken } from "../app/assistant/delegation.js";
 import { resetAssistantRateLimit } from "../app/assistant/rateLimit.js";
+import db from "../app/models/index.js";
 import { createArea, createSession, createUser, insertLegacyAdmin, syncTestDatabase } from "./helpers.js";
 
 const ENV_KEYS = ["ASSISTANT_ENABLED", "ASSISTANT_URL", "ASSISTANT_SHARED_SECRET"];
@@ -19,6 +20,7 @@ const MANIFEST = {
     "list_reservations",
     "get_reservation",
     "check_vehicle_availability",
+    "explain_vehicle_block",
     "list_drivers",
     "list_destinations",
     "list_reservation_emails",
@@ -28,6 +30,7 @@ const MANIFEST = {
     "list_reservations",
     "get_reservation",
     "check_vehicle_availability",
+    "explain_vehicle_block",
     "list_vehicles",
     "get_vehicle",
     "list_drivers",
@@ -40,6 +43,7 @@ const MANIFEST = {
     "list_reservations",
     "get_reservation",
     "check_vehicle_availability",
+    "explain_vehicle_block",
     "list_vehicles",
     "get_vehicle",
     "list_drivers",
@@ -267,8 +271,8 @@ describe("Feature 9 — AI Assistant", () => {
       expect(capped.status).toBe(200);
       expect(capped.body.draft).toBeNull();
       const forwarded = JSON.parse(calls[0].options.body).messages;
-      expect(forwarded).toHaveLength(20);
-      expect(forwarded[0]).toEqual({ role: "assistant", content: "m10" });
+      expect(forwarded).toHaveLength(6);
+      expect(forwarded[0]).toEqual({ role: "assistant", content: "m24" });
       expect(forwarded[forwarded.length - 1]).toEqual({ role: "user", content: "m29" });
       expect(JSON.stringify(forwarded)).not.toContain("hidden instructions");
 
@@ -285,6 +289,62 @@ describe("Feature 9 — AI Assistant", () => {
         { role: "user", content: "" },
         { role: "user", content: "y".repeat(2000) },
       ]);
+
+      const longAssistant =
+        "This is a long assistant answer. " +
+        "It keeps going with more detail than the model should see again. ".repeat(12);
+      const trimmed = await postChat(token, [
+        { role: "user", content: "short user ask" },
+        { role: "assistant", content: longAssistant },
+        { role: "user", content: "follow up user" },
+      ]);
+      expect(trimmed.status).toBe(200);
+      const trimBody = JSON.parse(calls[2].options.body).messages;
+      expect(trimBody).toHaveLength(3);
+      expect(trimBody[0]).toEqual({ role: "user", content: "short user ask" });
+      expect(trimBody[1]).toEqual({
+        role: "assistant",
+        content: "This is a long assistant answer.",
+      });
+      expect(trimBody[2]).toEqual({ role: "user", content: "follow up user" });
+    });
+
+    it("What's still pending? is answered locally without upstream fetch", async () => {
+      enableAssistant();
+      const { spy } = mockFetch({ reply: "unused", draft: null });
+      const { token, user } = await signIn("requestor", { fName: "Jane", lName: "Doe" });
+      const vehicle = await db.vehicle.create({
+        category: "Van",
+        make: "Ford",
+        model: "Transit",
+        year: 2020,
+        vin: `1HGCR2F83HA${Math.floor(100000 + Math.random() * 900000)}`,
+        purchasedDate: "2022-01-01",
+        color: "White",
+        passengerCapacity: 8,
+        licensePlateNumber: "OK1234",
+        licensePlateExpirationMonth: 6,
+        areaAssigned: "Athletics",
+        status: "available",
+      });
+      await db.reservation.create({
+        requestorId: user.id,
+        vehicleId: vehicle.id,
+        vehicleName: "2020 Ford Transit",
+        destinationName: "Edmond High School",
+        start: new Date("2026-11-20T14:00:00.000Z"),
+        end: new Date("2026-11-20T18:00:00.000Z"),
+        areaName: "Athletics",
+        status: "pending",
+        passengers: 1,
+      });
+
+      const res = await postChat(token, [{ role: "user", content: "What's still pending?" }]);
+      expect(res.status).toBe(200);
+      expect(res.body.draft).toBeNull();
+      expect(typeof res.body.reply).toBe("string");
+      expect(res.body.reply).toMatch(/Edmond High School|2020 Ford Transit/i);
+      expect(spy).not.toHaveBeenCalled();
     });
   });
 

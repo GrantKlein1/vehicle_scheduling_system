@@ -23,6 +23,7 @@ const REQUESTOR_TOOLS = [
   "list_reservations",
   "get_reservation",
   "check_vehicle_availability",
+  "explain_vehicle_block",
   "list_drivers",
   "list_destinations",
   "list_reservation_emails",
@@ -467,7 +468,7 @@ describe("Feature 9: AI Assistant", () => {
       expect(logged).not.toContain("tool-token-value");
     });
 
-    it("The model stops after 6 steps", async () => {
+    it("The model stops after 3 steps", async () => {
       let step = 0;
       const model = new MockLanguageModelV3({
         doGenerate: async () => {
@@ -485,7 +486,7 @@ describe("Feature 9: AI Assistant", () => {
       expect(result.status).toBe(200);
       expect(typeof result.body.reply).toBe("string");
       expect(result.body.draft).toBeNull();
-      expect(model.doGenerateCalls).toHaveLength(6);
+      expect(model.doGenerateCalls).toHaveLength(3);
     });
   });
 

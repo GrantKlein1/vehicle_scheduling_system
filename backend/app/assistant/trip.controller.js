@@ -39,6 +39,7 @@ function requiredPassengers(value) {
 export async function planTrip(req, res) {
   const draftTool = findTool("draft_reservation");
   const availabilityTool = findTool("check_vehicle_availability");
+  const explainTool = findTool("explain_vehicle_block");
   if (!draftTool || !availabilityTool || !isToolAllowed(draftTool, req.user)) {
     logOutcome(req, 403);
     return res.status(403).json(UNAVAILABLE);
@@ -76,8 +77,23 @@ export async function planTrip(req, res) {
     const vehicles = Array.isArray(availability.body) ? availability.body : [];
     const vehicleId = body.vehicleId;
     if (vehicleId == null || vehicleId === "") {
+      const responseBody = { vehicles, draft: null };
+      if (
+        vehicles.length === 0 &&
+        explainTool &&
+        isToolAllowed(explainTool, req.user)
+      ) {
+        const explained = await explainTool.handler(req.user, {
+          start: body.start,
+          end: body.end,
+          category: category.value,
+        });
+        if (explained.status === 200) {
+          responseBody.block = explained.body;
+        }
+      }
       logOutcome(req, 200);
-      return res.status(200).json({ vehicles, draft: null });
+      return res.status(200).json(responseBody);
     }
 
     const selectedId = Number(vehicleId);

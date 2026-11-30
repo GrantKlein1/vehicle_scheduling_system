@@ -6,7 +6,7 @@ import { verifySignature } from "./verify.js";
 
 const REQUIRED_ENV = ["GROQ_API_KEY", "GROQ_MODEL", "ASSISTANT_SHARED_SECRET", "APP_API_BASE_URL"];
 const TOOL_NAME = /^[a-z][a-z0-9_]*$/;
-const STEP_LIMIT = 6;
+const STEP_LIMIT = 3;
 const RETIRED_GROQ_MODELS = {
   "llama-3.1-8b-instant": "openai/gpt-oss-20b",
   "llama-3.3-70b-versatile": "openai/gpt-oss-120b",
