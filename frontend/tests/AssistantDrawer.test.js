@@ -16,6 +16,7 @@ import { createTestRouter, mountWithPlugins } from "./testUtils.js";
 vi.mock("../src/services/assistantServices.js", () => ({
   chat: vi.fn(),
   planTrip: vi.fn(),
+  deskBrief: vi.fn(),
 }));
 
 vi.mock("../src/services/destinationServices.js", () => ({
@@ -251,6 +252,7 @@ describe("Feature 9 — AI Assistant", () => {
       expect(opened.classes()).toContain("v-navigation-drawer--right");
       expect(opened.classes()).toContain("v-navigation-drawer--active");
       expect(buttonByText(wrapper, "Send").element.disabled).toBe(true);
+      expect(buttonByText(wrapper, "Today's desk")).toBeTruthy();
 
       const navLabels = wrapper
         .findAll(".menu-bar__nav .menu-bar__item")

@@ -7,3 +7,7 @@ export function chat(messages) {
 export function planTrip(trip) {
   return apiClient.post("assistant/trip", trip);
 }
+
+export function deskBrief() {
+  return apiClient.post("assistant/brief");
+}

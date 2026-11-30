@@ -13,6 +13,7 @@ const start = ref("");
 const end = ref("");
 const destinations = ref([]);
 const vehicles = ref(null);
+const block = ref(null);
 const vehicleId = ref(null);
 const loading = ref(false);
 const catalogError = ref("");
@@ -113,11 +114,13 @@ async function findVehicles() {
 
   loading.value = true;
   vehicles.value = null;
+  block.value = null;
   vehicleId.value = null;
   emit("draft", null);
   try {
     const response = await planTrip(payload());
     vehicles.value = Array.isArray(response?.data?.vehicles) ? response.data.vehicles : [];
+    block.value = response?.data?.block ?? null;
   } catch (error) {
     errorMessage.value = readError(error);
   } finally {
@@ -153,6 +156,33 @@ function vehicleLabel(vehicle) {
   const area = vehicle?.areaAssigned ? ` · ${vehicle.areaAssigned}` : "";
   const capacity = seats == null ? "" : ` · ${seats} seats`;
   return `${vehicle?.name ?? "Vehicle"}${capacity}${area}`;
+}
+
+function formatBlockStart(value) {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  return new Intl.DateTimeFormat("en-US", {
+    timeZone: "America/Chicago",
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+    timeZoneName: "short",
+  }).format(date);
+}
+
+function emptyWindowMessage() {
+  const info = block.value;
+  if (info?.reason === "status" && info.vehicleName && info.status) {
+    const label = String(info.status).replaceAll("_", " ");
+    return `${info.vehicleName} is ${label} and cannot be booked in that window.`;
+  }
+  if (info?.reason === "overlap" && info.vehicleName && info.reservation) {
+    const { id, destinationName, start } = info.reservation;
+    return `${info.vehicleName} overlaps reservation ${id} to ${destinationName}, starting ${formatBlockStart(start)}.`;
+  }
+  return `No ${category.value} has room for ${passengers.value} passengers in that window.`;
 }
 </script>
 
@@ -221,7 +251,7 @@ function vehicleLabel(vehicle) {
     <v-btn color="primary" :disabled="loading" @click="findVehicles">Find vehicles</v-btn>
 
     <p v-if="vehicles && vehicles.length === 0" class="trip-form__empty text-body-2">
-      No {{ category }} has room for {{ passengers }} passengers in that window.
+      {{ emptyWindowMessage() }}
     </p>
 
     <div v-if="vehicles && vehicles.length > 0" class="trip-form__vehicles">

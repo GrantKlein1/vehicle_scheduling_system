@@ -249,6 +249,112 @@ async function checkVehicleAvailability(_user, args) {
   return ok(vehicles.filter((vehicle) => !blocked.has(vehicle.id)).map(toAvailableVehicle));
 }
 
+function overlapWhere(vehicleIds, startDate, endDate) {
+  return {
+    vehicleId: { [Op.in]: vehicleIds },
+    status: { [Op.in]: ["pending", "approved"] },
+    start: { [Op.lt]: endDate },
+    end: { [Op.gt]: startDate },
+  };
+}
+
+function blockReservation(row) {
+  return {
+    id: row.id,
+    status: row.status,
+    start: row.start.toISOString(),
+    end: row.end.toISOString(),
+    destinationName: row.destinationName,
+  };
+}
+
+async function firstOverlapForVehicle(vehicleId, startDate, endDate) {
+  return db.reservation.findOne({
+    where: {
+      vehicleId,
+      status: { [Op.in]: ["pending", "approved"] },
+      start: { [Op.lt]: endDate },
+      end: { [Op.gt]: startDate },
+    },
+    order: [["id", "ASC"]],
+  });
+}
+
+async function explainForVehicle(vehicle, startDate, endDate) {
+  const vehicleName = vehicleDisplayName(vehicle);
+  if (vehicle.status === "in_repair" || vehicle.status === "out_of_service") {
+    return ok({ reason: "status", vehicleName, status: vehicle.status });
+  }
+  const reservation = await firstOverlapForVehicle(vehicle.id, startDate, endDate);
+  if (reservation) {
+    return ok({
+      reason: "overlap",
+      vehicleName,
+      reservation: blockReservation(reservation),
+    });
+  }
+  return ok({ reason: "none", vehicleName });
+}
+
+async function explainVehicleBlock(_user, args) {
+  if (args.start == null || args.start === "" || args.end == null || args.end === "") {
+    return fail(400, "Start and end times are required.");
+  }
+  const startDate = new Date(args.start);
+  const endDate = new Date(args.end);
+  if (Number.isNaN(startDate.getTime()) || Number.isNaN(endDate.getTime()) || endDate <= startDate) {
+    return fail(400, "End time must be after start time.");
+  }
+
+  const vehicleId = integerId(args.vehicleId);
+  const category = parseCategory(args.category);
+  if (category.error) {
+    return fail(400, category.error);
+  }
+  if (vehicleId == null && !category.value) {
+    return fail(400, "Provide a vehicle id or category.");
+  }
+
+  if (vehicleId != null) {
+    const vehicle = await db.vehicle.findByPk(vehicleId);
+    if (!vehicle) {
+      return fail(404, "Vehicle not found.");
+    }
+    return explainForVehicle(vehicle, startDate, endDate);
+  }
+
+  const vehicles = await db.vehicle.findAll({
+    where: { category: category.value },
+    order: [["id", "ASC"]],
+  });
+  const statusBlocked = vehicles.find(
+    (vehicle) => vehicle.status === "in_repair" || vehicle.status === "out_of_service"
+  );
+  if (statusBlocked) {
+    return explainForVehicle(statusBlocked, startDate, endDate);
+  }
+
+  if (vehicles.length === 0) {
+    return ok({ reason: "none" });
+  }
+
+  const conflicts = await db.reservation.findAll({
+    where: overlapWhere(
+      vehicles.map((vehicle) => vehicle.id),
+      startDate,
+      endDate
+    ),
+    attributes: ["vehicleId"],
+  });
+  const blockedIds = new Set(conflicts.map((row) => row.vehicleId));
+  const overlapVehicle = vehicles.find((vehicle) => blockedIds.has(vehicle.id));
+  if (overlapVehicle) {
+    return explainForVehicle(overlapVehicle, startDate, endDate);
+  }
+
+  return ok({ reason: "none" });
+}
+
 async function listVehicles(_user, args) {
   const category = parseCategory(args.category);
   if (category.error) {
@@ -489,6 +595,26 @@ export const TOOLS = [
     ),
     allowedRoles: ["requestor", "area_admin", "system_admin"],
     handler: checkVehicleAvailability,
+  },
+  {
+    name: "explain_vehicle_block",
+    description:
+      "Explain why a vehicle or category is not free in a window. Returns repair or out-of-service status or the single overlapping pending or approved reservation. Does not list the fleet.",
+    parameters: objectSchema(
+      {
+        start: dateTimeProperty("Window start, inclusive."),
+        end: dateTimeProperty("Window end, exclusive."),
+        vehicleId: { type: "integer", description: "Vehicle id to explain." },
+        category: {
+          type: "string",
+          enum: categoryList ? [...categoryList] : undefined,
+          description: "Explain blocking within this vehicle category.",
+        },
+      },
+      ["start", "end"]
+    ),
+    allowedRoles: ["requestor", "area_admin", "system_admin"],
+    handler: explainVehicleBlock,
   },
   {
     name: "list_vehicles",

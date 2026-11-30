@@ -4,7 +4,8 @@ import logger from "../config/logger.js";
 import { getAssistantConfig, isAssistantConfigured } from "../config/assistant.config.js";
 import { signToolToken } from "./delegation.js";
 import { manifestForRole } from "./tools.registry.js";
-import { sanitizeChatMessages } from "./sanitize.js";
+import { localReply } from "./localReply.js";
+import { sanitizeChatMessages, trimMessagesForModel } from "./sanitize.js";
 
 const UNAVAILABLE = { message: "The assistant is not available." };
 const UPSTREAM_FAILURE = { message: "The assistant could not answer right now. Please try again." };
@@ -35,8 +36,14 @@ export async function chat(req, res) {
   }
 
   const record = await db.user.findByPk(req.user.id);
+
+  const local = await localReply({ user: req.user, messages, now: new Date() });
+  if (typeof local === "string") {
+    return res.status(200).json({ reply: local, draft: null });
+  }
+
   const body = {
-    messages,
+    messages: trimMessagesForModel(messages),
     user: {
       id: req.user.id,
       role: req.user.role,

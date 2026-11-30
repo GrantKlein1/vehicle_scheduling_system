@@ -488,6 +488,7 @@ The browser calls only the Express API. Express forwards a signed request to the
 |--------|------|------|---------|
 | `POST` | `/api/assistant/chat` | Session JWT plus a `sessions` row | Sanitize the conversation, apply the rate limit, and return `{ reply, draft }` |
 | `POST` | `/api/assistant/trip` | Session JWT plus a `sessions` row | Find vehicles or draft a reservation from the trip form |
+| `POST` | `/api/assistant/brief` | Session JWT plus a `sessions` row | Role-scoped desk brief. No Groq call |
 | `POST` | `/api/assistant/tools/:name` | Tool token | Run one registry tool as the reloaded user |
 
 Both paths are also available under `/vehicle-t4/assistant/...`. `/api/assistant` is registered before the reservation router so a tool token is not rejected by session `authenticate`.
@@ -498,7 +499,7 @@ Both paths are also available under `/vehicle-t4/assistant/...`. `/api/assistant
 { "messages": [{ "role": "user", "content": "Which of my reservations are still pending?" }] }
 ```
 
-The server drops any role other than `user` or `assistant`, keeps the last 20 remaining messages, and truncates each `content` to 2000 characters. Non-string content is treated as empty. The last kept message must be a `user` message with non-empty trimmed content.
+The server drops any role other than `user` or `assistant`, keeps the last 20 remaining messages, and truncates each `content` to 2000 characters. Non-string content is treated as empty. The last kept message must be a `user` message with non-empty trimmed content. Groq receives only the last 6 of those messages. An assistant message longer than 400 characters is cut to its first sentence. Questions the server can answer from a starter chip do not call Groq.
 
 **200** `{ "reply": "You have one pending reservation.", "draft": null }`
 
