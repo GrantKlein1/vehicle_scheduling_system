@@ -19,8 +19,12 @@ const destinations = ref([]);
 const drivers = ref([]);
 const areas = ref([]);
 
+const validDrivers = computed(() =>
+  drivers.value.filter((d) => d.status !== "expired")
+);
+
 const driverOptions = computed(() =>
-  drivers.value
+  validDrivers.value
     .map((d) => `${d.firstName || ""} ${d.lastName || ""}`.trim())
     .filter(Boolean)
 );
@@ -191,9 +195,21 @@ function onVehicleChange() {
   }
 }
 
-function onDriverChange(driver) {
-  if (typeof driver === "object" && driver !== null) {
-    reservationForm.value.driverName = `${driver.firstName} ${driver.lastName}`.trim();
+function onDriverChange(selected) {
+  if (typeof selected === "object" && selected !== null) {
+    reservationForm.value.driverName = `${selected.firstName || ""} ${selected.lastName || ""}`.trim();
+    if (selected.email) {
+      reservationForm.value.driverEmail = selected.email;
+    }
+    return;
+  }
+
+  const name = String(selected || "").trim();
+  const matched = validDrivers.value.find(
+    (d) => `${d.firstName || ""} ${d.lastName || ""}`.trim().toLowerCase() === name.toLowerCase()
+  );
+  if (matched?.email) {
+    reservationForm.value.driverEmail = matched.email;
   }
 }
 
@@ -622,6 +638,7 @@ onMounted(async () => {
                 variant="outlined"
                 class="mb-3"
                 clearable
+                @update:model-value="onDriverChange"
               />
             </v-col>
             <v-col cols="12" sm="6">

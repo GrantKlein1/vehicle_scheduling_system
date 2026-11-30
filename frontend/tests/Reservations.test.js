@@ -235,12 +235,20 @@ describe("Feature 6 — Reservation Management Frontend", () => {
     expect(wrapper.vm.isCreateDialogOpen).toBe(false);
   });
 
-  it("Populates driverOptions for driver name dropdown", async () => {
+  it("Populates driverOptions with valid drivers only and autofills email when available", async () => {
+    driverServices.listDrivers.mockResolvedValue({
+      data: [
+        { id: 1, firstName: "Sam", lastName: "Driver", status: "valid", email: "sdriver@eagles.oc.edu" },
+        { id: 2, firstName: "Morgan", lastName: "Reed", status: "expired", email: "mreed@eagles.oc.edu" },
+      ],
+    });
     const wrapper = mountView();
     await wrapper.vm.$nextTick();
     await new Promise((resolve) => setTimeout(resolve, 50));
 
     expect(wrapper.vm.driverOptions).toEqual(["Sam Driver"]);
+    wrapper.vm.onDriverChange("Sam Driver");
+    expect(wrapper.vm.reservationForm.driverEmail).toBe("sdriver@eagles.oc.edu");
   });
 });
 
