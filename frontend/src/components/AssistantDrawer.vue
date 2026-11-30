@@ -1,5 +1,5 @@
 <script setup>
-import { computed, nextTick, ref, watch } from "vue";
+import { computed, nextTick, onMounted, ref, watch } from "vue";
 import {
   assistantOpen,
   closeAssistant,
@@ -26,9 +26,9 @@ const sending = ref(false);
 const errorMessage = ref("");
 const messageInput = ref(null);
 const scrollPane = ref(null);
-const deskLoading = ref(false);
-const deskData = ref(null);
-const deskError = ref("");
+const deskNotice = ref("");
+const deskNoticeOpen = ref(false);
+const deskNoticeColor = ref("info");
 let requestSerial = 0;
 
 const isMaintenance = computed(() => currentUser.value?.role === "maintenance");
@@ -165,20 +165,53 @@ function askSuggestion(text) {
   sendMessage();
 }
 
+function deskMessage(data) {
+  if (!data || typeof data !== "object") return "";
+  if (isMaintenance.value) {
+    const rows = Array.isArray(data.repair) ? data.repair : [];
+    if (rows.length === 0) return "Today's desk: no vehicles in repair or out of service.";
+    const names = rows
+      .slice(0, 3)
+      .map((row) => {
+        const status = row.status === "out_of_service" ? "out of service" : "in repair";
+        return `${row.name} (${status})`;
+      })
+      .join(", ");
+    const extra = rows.length > 3 ? `, and ${rows.length - 3} more` : "";
+    return `Today's desk: ${names}${extra}.`;
+  }
+  const pending = Number(data.pendingCount) || 0;
+  const pendingLabel = pending === 1 ? "1 pending" : `${pending} pending`;
+  const upcoming = Array.isArray(data.upcoming) ? data.upcoming : [];
+  if (upcoming.length === 0) {
+    return `Today's desk: ${pendingLabel}. No trips start in the next 24 hours.`;
+  }
+  const first = upcoming
+    .slice(0, 2)
+    .map((trip) => `${trip.destinationName} · ${trip.vehicleName}`)
+    .join("; ");
+  const extra = upcoming.length > 2 ? `, and ${upcoming.length - 2} more` : "";
+  return `Today's desk: ${pendingLabel}. Next 24 hours: ${first}${extra}.`;
+}
+
 async function loadDeskBrief() {
-  if (deskLoading.value || sending.value) return;
-  deskError.value = "";
-  deskData.value = null;
-  deskLoading.value = true;
   try {
     const response = await deskBrief();
-    deskData.value = response?.data ?? null;
+    const text = deskMessage(response?.data);
+    if (!text) return;
+    deskNotice.value = text;
+    deskNoticeColor.value = "info";
+    deskNoticeOpen.value = true;
   } catch (error) {
-    deskError.value = readErrorMessage(error);
-  } finally {
-    deskLoading.value = false;
+    deskNotice.value = readErrorMessage(error);
+    deskNoticeColor.value = "error";
+    deskNoticeOpen.value = true;
   }
 }
+
+onMounted(() => {
+  loadDeskBrief();
+});
 
 async function retry() {
   if (!canRetry.value) return;
@@ -276,51 +309,6 @@ defineExpose({ messageInput, focusMessage });
               </button>
             </div>
           </div>
-          <div class="assistant-drawer__desk-wrap">
-            <button
-              type="button"
-              class="assistant-drawer__desk-btn"
-              :disabled="sending || deskLoading"
-              @click="loadDeskBrief"
-            >
-              Today's desk
-            </button>
-          </div>
-          <div v-if="deskLoading" class="assistant-drawer__desk-panel">
-            <p class="assistant-drawer__desk-loading">Loading today's desk.</p>
-          </div>
-          <v-alert
-            v-else-if="deskError"
-            class="assistant-drawer__desk-panel assistant-drawer__desk-alert"
-            type="error"
-            variant="tonal"
-            density="compact"
-          >
-            {{ deskError }}
-          </v-alert>
-          <div v-else-if="deskData" class="assistant-drawer__desk-panel">
-            <template v-if="isMaintenance">
-              <p class="assistant-drawer__desk-heading">Vehicles in repair or out of service</p>
-              <ul v-if="deskData.repair?.length" class="assistant-drawer__desk-list">
-                <li v-for="(row, index) in deskData.repair" :key="`${row.name}-${index}`">
-                  {{ row.name }} — {{ row.status === "in_repair" ? "In repair" : "Out of service" }}
-                </li>
-              </ul>
-              <p v-else class="assistant-drawer__desk-empty">None on the board right now.</p>
-            </template>
-            <template v-else>
-              <p class="assistant-drawer__desk-heading">
-                Pending: {{ deskData.pendingCount ?? 0 }}
-              </p>
-              <p v-if="deskData.upcoming?.length" class="assistant-drawer__desk-subheading">Next 24 hours</p>
-              <ul v-if="deskData.upcoming?.length" class="assistant-drawer__desk-list">
-                <li v-for="trip in deskData.upcoming" :key="trip.id">
-                  {{ trip.destinationName }} — {{ trip.vehicleName }}
-                </li>
-              </ul>
-              <p v-else class="assistant-drawer__desk-empty">No trips starting in the next 24 hours.</p>
-            </template>
-          </div>
           <div
             v-for="(message, index) in messages"
             :key="`${index}-${message.role}`"
@@ -404,6 +392,18 @@ defineExpose({ messageInput, focusMessage });
       </div>
     </div>
   </v-navigation-drawer>
+  <v-snackbar
+    v-model="deskNoticeOpen"
+    :color="deskNoticeColor"
+    location="top"
+    multi-line
+    timeout="8000"
+  >
+    {{ deskNotice }}
+    <template #actions>
+      <v-btn variant="text" @click="deskNoticeOpen = false">Close</v-btn>
+    </template>
+  </v-snackbar>
 </template>
 
 <style scoped>
@@ -505,79 +505,6 @@ defineExpose({ messageInput, focusMessage });
   color: #3d3336;
   font-size: 0.9375rem;
   line-height: 1.45;
-}
-
-.assistant-drawer__desk-wrap {
-  margin-bottom: 10px;
-}
-
-.assistant-drawer__desk-btn {
-  width: 100%;
-  padding: 10px 12px;
-  border: 1px dashed rgba(128, 19, 40, 0.35);
-  border-radius: 12px;
-  background: rgba(128, 19, 40, 0.06);
-  color: #801328;
-  font: inherit;
-  font-size: 0.875rem;
-  font-weight: 600;
-  line-height: 1.35;
-  text-align: center;
-  cursor: pointer;
-}
-
-.assistant-drawer__desk-btn:hover:not(:disabled) {
-  border-color: #801328;
-  background: #fff6f7;
-}
-
-.assistant-drawer__desk-btn:disabled {
-  cursor: default;
-  opacity: 0.6;
-}
-
-.assistant-drawer__desk-panel {
-  margin-top: 10px;
-  padding: 10px 12px;
-  border-radius: 12px;
-  background: #fff;
-  border: 1px solid rgba(128, 19, 40, 0.12);
-}
-
-.assistant-drawer__desk-alert {
-  margin-top: 10px;
-}
-
-.assistant-drawer__desk-heading {
-  margin: 0 0 6px;
-  font-size: 0.875rem;
-  font-weight: 600;
-  color: #3d3336;
-}
-
-.assistant-drawer__desk-subheading {
-  margin: 0 0 4px;
-  font-size: 0.75rem;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: #6d5c61;
-}
-
-.assistant-drawer__desk-list {
-  margin: 0;
-  padding-left: 1.1rem;
-  font-size: 0.875rem;
-  line-height: 1.4;
-  color: #1c1b1f;
-}
-
-.assistant-drawer__desk-empty,
-.assistant-drawer__desk-loading {
-  margin: 0;
-  font-size: 0.875rem;
-  color: #6d5c61;
-  font-style: italic;
 }
 
 .assistant-drawer__suggestions {

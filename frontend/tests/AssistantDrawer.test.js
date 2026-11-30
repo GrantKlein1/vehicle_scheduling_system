@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "../src/App.vue";
 import { assistantOpen } from "../src/config/assistantState.js";
 import { clearCurrentUser, setCurrentUser } from "../src/config/session.js";
-import { chat, planTrip } from "../src/services/assistantServices.js";
+import { chat, deskBrief, planTrip } from "../src/services/assistantServices.js";
 import { listDestinations } from "../src/services/destinationServices.js";
 import { createReservation } from "../src/services/reservationServices.js";
 import { createTestRouter, mountWithPlugins } from "./testUtils.js";
@@ -137,6 +137,9 @@ describe("Feature 9 — AI Assistant", () => {
     listDestinations.mockResolvedValue({
       data: [{ name: "Edmond High School" }, { name: "Memorial Road" }],
     });
+    deskBrief.mockResolvedValue({
+      data: { pendingCount: 2, upcoming: [] },
+    });
   });
 
   afterEach(() => {
@@ -252,7 +255,9 @@ describe("Feature 9 — AI Assistant", () => {
       expect(opened.classes()).toContain("v-navigation-drawer--right");
       expect(opened.classes()).toContain("v-navigation-drawer--active");
       expect(buttonByText(wrapper, "Send").element.disabled).toBe(true);
-      expect(buttonByText(wrapper, "Today's desk")).toBeTruthy();
+      expect(buttonByText(wrapper, "Today's desk")).toBeUndefined();
+      expect(document.body.textContent).toContain("Today's desk: 2 pending.");
+      expect(deskBrief).toHaveBeenCalledTimes(1);
 
       const navLabels = wrapper
         .findAll(".menu-bar__nav .menu-bar__item")
