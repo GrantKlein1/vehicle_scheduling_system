@@ -8,7 +8,7 @@
 **Depends on:** [Feature 1 — User Authentication & Session Management](feature-1-user-auth.md), [Feature 2 — Vehicle Management](feature-2-vehicle-management.md), [Feature 3 — Driver Management](feature-3-driver-management.md), [Feature 4 — Destination Management](feature-4-destination-management.md), [Feature 5 — Area Management](feature-5-area-management.md)
 **Related:** [docs/adr/0001-system-and-area-admins.md](../docs/adr/0001-system-and-area-admins.md), [features/feature-5-area-management.md](feature-5-area-management.md), [features/feature-7-email-management.md](feature-7-email-management.md), [features/feature-8-admin-page.md](feature-8-admin-page.md), [features/reference/behavior.md](reference/behavior.md)
 
-This feature implements vehicle reservation booking, conflict checking, driver qualification validation, administrative approval/denial workflows, cancellation handling, and reservation text summary generation. It recognizes both `system_admin` (global fleet oversight) and `area_admin` (department-level oversight for assigned area vehicles/reservations). It adds the **Reservation** item to `MenuBar` for requestors, area administrators, and system administrators.
+This feature implements vehicle reservation booking, conflict checking, driver qualification validation, administrative approval/denial workflows, and cancellation handling. It recognizes both `system_admin` (global fleet oversight) and `area_admin` (department-level oversight for assigned area vehicles/reservations). It adds the **Reservation** item to `MenuBar` for requestors, area administrators, and system administrators.
 
 ---
 
@@ -68,15 +68,6 @@ This feature implements vehicle reservation booking, conflict checking, driver q
 **Independent test:** Cancel a `pending` or `approved` reservation; verify status transitions to `cancelled` with HTTP `200` and the vehicle becomes available  
 **Acceptance scenarios:** see ### US-6.6 under Acceptance Criteria  
 
-### US-6.7: Generate Reservation Text Summary File
-**As the** application  
-**I want to** create a text file containing the formatted details of each accepted reservation  
-**So that** reservation records are preserved in text format and available for subsequent email dispatch  
-
-**Priority:** P1  
-**Independent test:** Submit a reservation and verify a text summary file with requestor, vehicle, dates, and destination details is written to storage  
-**Acceptance scenarios:** see ### US-6.7 under Acceptance Criteria  
-
 ### US-6.8: Role-Based Access Control & Ownership Isolation
 **As the** application  
 **I want to** restrict approvals and denials to system administrators and authorized area administrators, and prevent cross-requestor data leaks  
@@ -117,7 +108,6 @@ This feature implements vehicle reservation booking, conflict checking, driver q
 - **FR-010:** `POST /vehicleScheduling/reservations/:id/cancel`:
   - Callable by the owning requestor (`reservation.requestorId === req.user.id`), any `system_admin`, or an `area_admin` assigned to the reservation's area.
   - It MUST succeed only when the reservation status is `pending` or `approved`, setting status to `cancelled` and returning HTTP `200`. Calling cancel on a reservation whose status is `denied` or `cancelled` MUST return HTTP `400` with `{ "message": "This reservation cannot be cancelled." }`.
-- **FR-011:** **Reservation summary file generation:** Upon successful creation of a reservation (`201`), the system MUST write a text file containing the formatted reservation details to server storage (e.g. `storage/reservations/reservation-<id>.txt`), recording requestor name, destination, vehicle name, start, end, driver, and area.
 - **FR-012:** `GET /vehicleScheduling/reservations/:id` MUST return the reservation object with HTTP `200` if the caller is a `system_admin`, an authorized `area_admin`, or the owning `requestor`. Any other authenticated caller, or an unknown reservation id, MUST return HTTP `404` with `{ "message": "Reservation not found." }`.
 - **FR-013:** Unauthenticated requests to any reservation endpoint MUST return HTTP `401` using standard Feature 1 messages (`"Unauthorized! No token provided."` or `"Unauthorized! Invalid or expired token."`).
 - **FR-014:** Navigation: This feature MUST add **Reservation** to `MenuBar` for `requestor`, `area_admin`, and `system_admin` roles only. **Reservation** MUST NOT be visible to `maintenance` or unauthenticated visitors.
@@ -159,7 +149,6 @@ This feature implements vehicle reservation booking, conflict checking, driver q
 - **SC-002:** Requestors can create pending reservations, view their own reservations, and cancel their pending or approved reservations.
 - **SC-003:** System admins and authorized area admins can view scoped reservations, approve pending reservations, deny pending reservations with a reason, and cancel active reservations.
 - **SC-004:** Conflicting vehicle bookings and unapproved driver assignments are prevented with HTTP `400`.
-- **SC-005:** A text summary file is generated upon reservation creation.
 - **SC-006:** `npm test` passes.
 
 ---
@@ -379,7 +368,6 @@ All endpoints are mounted at `/vehicleScheduling/reservations`.
 | `passengers` | INTEGER | Optional integer, default 1 |
 | `denialReason` | TEXT | Nullable. Populated when denied |
 | `notes` | TEXT | Optional nullable string |
-| `summaryFilePath` | STRING(255) | Nullable. Path to generated summary text file |
 | `createdAt` | DATE | Managed by Sequelize |
 | `updatedAt` | DATE | Managed by Sequelize |
 
@@ -565,16 +553,6 @@ Shared facts: Jane Doe (`jdoe@eagles.oc.edu`, role `requestor`); System Admin Us
 
 ---
 
-### US-6.7 — Generate Reservation Text Summary File
-
-#### Scenario: Text summary file created upon reservation creation
-* **Given** Jane Doe submits a valid reservation
-* **When** the reservation is accepted with status `201`
-* **Then** a text file is created on the server
-* **And** the text file contains the requestor name, vehicle name, destination, start time, and end time
-
----
-
 ### US-6.8 — Role-Based Access Control & Ownership Isolation
 
 #### Scenario: Unauthenticated caller receives 401
@@ -618,7 +596,6 @@ Each scenario above maps to at least one automated test.
 | US-6.6 | Requestor cancels own pending reservation | `backend/tests/reservations.test.js` | `Requestor cancels own pending reservation` |
 | US-6.6 | System admin cancels approved reservation | `backend/tests/reservations.test.js` | `System admin cancels approved reservation` |
 | US-6.6 | Cancelling already cancelled or denied reservation is rejected | `backend/tests/reservations.test.js` | `Cancelling already cancelled or denied reservation is rejected` |
-| US-6.7 | Text summary file created upon reservation creation | `backend/tests/reservations.test.js` | `Text summary file created upon reservation creation` |
 | US-6.8 | Unauthenticated caller receives 401 | `backend/tests/reservations.test.js` | `Unauthenticated caller receives 401` |
 | US-6.8 | Maintenance user receives 404 for individual reservation | `backend/tests/reservations.test.js` | `Maintenance user receives 404 for individual reservation` |
 

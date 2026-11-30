@@ -2,8 +2,6 @@
  * Feature 6 — Reservation Management
  * Spec: features/feature-6-reservation-management.md
  */
-import fs from "fs";
-import path from "path";
 import request from "supertest";
 import app from "../server.js";
 import db from "../app/models/index.js";
@@ -622,35 +620,6 @@ describe("Feature 6 — Reservation Management", () => {
       );
       expect(res.status).toBe(400);
       expect(res.body.message).toBe("This reservation cannot be cancelled.");
-    });
-  });
-
-  describe("US-6.7 — Generate Reservation Text Summary File", () => {
-    it("Text summary file created upon reservation creation", async () => {
-      const { token } = await signIn("requestor", {
-        fName: "Jane",
-        lName: "Doe",
-        email: "jdoe@eagles.oc.edu",
-      });
-      const vehicle = await createTestVehicle();
-
-      const res = await authed(token).post("/vehicleScheduling/reservations").send({
-        vehicleId: vehicle.id,
-        destinationName: "Summary Test Destination",
-        start: "2026-11-02 08:00",
-        end: "2026-11-02 12:00",
-      });
-
-      expect(res.status).toBe(201);
-      expect(res.body.summaryFilePath).toBeDefined();
-
-      const expectedPath = path.resolve(process.cwd(), res.body.summaryFilePath);
-      expect(fs.existsSync(expectedPath)).toBe(true);
-
-      const fileContent = fs.readFileSync(expectedPath, "utf8");
-      expect(fileContent).toContain("Jane Doe");
-      expect(fileContent).toContain("Summary Test Destination");
-      expect(fileContent).toContain("2026-11-02 08:00");
     });
   });
 

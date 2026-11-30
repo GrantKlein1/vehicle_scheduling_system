@@ -420,7 +420,7 @@ Validation & Conflict rules:
 - Vehicle availability: Rejects with `400` `{ "message": "The requested vehicle is not available for the selected dates." }` if an overlapping `pending` or `approved` reservation exists for that vehicle.
 - Driver qualification: Rejects with `400` `{ "message": "Driver is not approved to drive this vehicle type." }` if driver is not approved for vehicle category.
 
-**201** returns the created reservation record with status `pending`. Also writes text summary file to `storage/reservations/reservation-<id>.txt`.
+**201** returns the created reservation record with status `pending`.
 
 ### List Reservations – `GET /vehicleScheduling/reservations`
 

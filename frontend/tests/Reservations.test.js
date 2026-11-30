@@ -234,5 +234,13 @@ describe("Feature 6 — Reservation Management Frontend", () => {
     );
     expect(wrapper.vm.isCreateDialogOpen).toBe(false);
   });
+
+  it("Populates driverOptions for driver name dropdown", async () => {
+    const wrapper = mountView();
+    await wrapper.vm.$nextTick();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+
+    expect(wrapper.vm.driverOptions).toEqual(["Sam Driver"]);
+  });
 });
 

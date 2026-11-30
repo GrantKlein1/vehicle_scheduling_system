@@ -19,6 +19,12 @@ const destinations = ref([]);
 const drivers = ref([]);
 const areas = ref([]);
 
+const driverOptions = computed(() =>
+  drivers.value
+    .map((d) => `${d.firstName || ""} ${d.lastName || ""}`.trim())
+    .filter(Boolean)
+);
+
 const loading = ref(false);
 const search = ref("");
 const statusFilter = ref("All");
@@ -611,10 +617,11 @@ onMounted(async () => {
             <v-col cols="12" sm="6">
               <v-combobox
                 v-model="reservationForm.driverName"
-                :items="drivers.map(d => `${d.firstName} ${d.lastName}`.trim())"
+                :items="driverOptions"
                 label="Driver Name"
                 variant="outlined"
                 class="mb-3"
+                clearable
               />
             </v-col>
             <v-col cols="12" sm="6">

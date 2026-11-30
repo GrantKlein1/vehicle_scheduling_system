@@ -1,5 +1,3 @@
-import fs from "fs";
-import path from "path";
 import { Op } from "sequelize";
 import db from "../models/index.js";
 import logger from "../config/logger.js";
@@ -126,43 +124,7 @@ export async function createReservation(req, res) {
       passengers: isNaN(passengerCount) ? 1 : passengerCount,
       notes: notes ? notes.trim() : null,
       denialReason: null,
-      summaryFilePath: null,
     });
-
-    // FR-011: Text summary file generation
-    try {
-      const storageDir = path.resolve(process.cwd(), "storage", "reservations");
-      if (!fs.existsSync(storageDir)) {
-        fs.mkdirSync(storageDir, { recursive: true });
-      }
-      const summaryFileName = `reservation-${reservation.id}.txt`;
-      const summaryFilePath = path.join(storageDir, summaryFileName);
-      const user = await db.user.findByPk(req.user.id);
-      const requestorName = user
-        ? `${user.fName || ""} ${user.lName || ""}`.trim()
-        : `User ${req.user.id}`;
-      const requestorEmail = user?.email || "";
-      const textContent = [
-        `Reservation ID: ${reservation.id}`,
-        `Requestor: ${requestorName} (${requestorEmail})`,
-        `Vehicle: ${vehicleName}`,
-        `Destination: ${finalDestination}`,
-        `Start Time: ${start}`,
-        `End Time: ${end}`,
-        `Area: ${finalAreaName || "None"}`,
-        `Driver: ${driverName || "No driver assigned"}${driverEmail ? ` (${driverEmail})` : ""}`,
-        `Purpose: ${purpose || "None"}`,
-        `Passengers: ${passengerCount}`,
-        `Notes: ${notes || "None"}`,
-        `Status: pending`,
-      ].join("\n");
-
-      fs.writeFileSync(summaryFilePath, textContent, "utf8");
-      reservation.summaryFilePath = `storage/reservations/${summaryFileName}`;
-      await reservation.save();
-    } catch (fsErr) {
-      logger.warn(`Failed to generate summary file: ${fsErr.message}`);
-    }
 
     return res.status(201).json(reservation);
   } catch (err) {
