@@ -254,6 +254,7 @@ describe("Feature 9 — AI Assistant", () => {
       const opened = wrapper.get(".assistant-drawer");
       expect(opened.classes()).toContain("v-navigation-drawer--right");
       expect(opened.classes()).toContain("v-navigation-drawer--active");
+      expect(opened.find(".assistant-drawer__scroll").exists()).toBe(true);
       expect(buttonByText(wrapper, "Send").element.disabled).toBe(true);
       expect(buttonByText(wrapper, "Today's desk")).toBeUndefined();
       expect(document.body.textContent).toContain("Today's desk: 2 pending.");

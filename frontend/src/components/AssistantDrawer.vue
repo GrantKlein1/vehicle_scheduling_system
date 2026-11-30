@@ -408,14 +408,20 @@ defineExpose({ messageInput, focusMessage });
 
 <style scoped>
 .assistant-drawer {
+  position: fixed !important;
   top: 64px !important;
-  height: calc(100vh - 64px) !important;
-  max-height: calc(100vh - 64px) !important;
+  bottom: 0 !important;
+  height: auto !important;
+  max-height: none !important;
+  overflow: hidden !important;
   border-left: 1px solid rgba(128, 19, 40, 0.16);
 }
 
 .assistant-drawer :deep(.v-navigation-drawer__content) {
-  height: 100%;
+  flex: 1 1 auto;
+  height: auto !important;
+  min-height: 0;
+  max-height: 100%;
   overflow: hidden;
   background: #f7f3f4;
 }
@@ -424,6 +430,7 @@ defineExpose({ messageInput, focusMessage });
   display: flex;
   flex-direction: column;
   height: 100%;
+  max-height: 100%;
   min-height: 0;
   min-width: 0;
   overflow: hidden;
@@ -434,6 +441,7 @@ defineExpose({ messageInput, focusMessage });
 
 .assistant-drawer__header {
   display: flex;
+  flex: none;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
@@ -480,16 +488,18 @@ defineExpose({ messageInput, focusMessage });
 
 .assistant-drawer__scroll {
   display: flex;
-  flex: 1 1 auto;
+  flex: 1 1 0;
   flex-direction: column;
   min-height: 0;
   min-width: 0;
+  overflow-x: hidden;
   overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .assistant-drawer__messages {
   display: flex;
-  flex: 1 0 auto;
+  flex: 0 0 auto;
   flex-direction: column;
   gap: 12px;
   min-width: 0;
@@ -614,6 +624,7 @@ defineExpose({ messageInput, focusMessage });
 
 .assistant-drawer__composer {
   display: flex;
+  flex: none;
   align-items: flex-end;
   gap: 8px;
   padding: 12px 16px 0;
@@ -633,6 +644,7 @@ defineExpose({ messageInput, focusMessage });
 
 .assistant-drawer__footer {
   display: flex;
+  flex: none;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
