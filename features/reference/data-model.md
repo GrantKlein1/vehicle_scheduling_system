@@ -184,7 +184,6 @@ An area admin must reference an existing area. That rule is enforced in a `users
 | `passengers` | INTEGER | Optional integer, default 1 |
 | `denialReason` | TEXT | Nullable. Populated when denied |
 | `notes` | TEXT | Optional nullable string |
-| `summaryFilePath` | STRING(255) | Nullable. Server path to generated text summary file |
 | `createdAt` | DATE | Managed by Sequelize |
 | `updatedAt` | DATE | Managed by Sequelize |
 

@@ -160,7 +160,6 @@ They do **not** authorize new scope — implement only from `features/feature-*.
 | `start` time cannot be in the past (`400`). `end` time must be after `start` time (`400`) | Reservation controller | Feature 6 |
 | Requested vehicle must not conflict with an overlapping `pending` or `approved` reservation | Reservation controller conflict check | Feature 6 |
 | Selected driver must be approved for the category of the requested vehicle | Driver check in controller | Feature 6 |
-| Successful reservation creation creates a formatted text summary file on the server (`storage/reservations/reservation-<id>.txt`) | Reservation controller | Feature 6 |
 | Listing reservations is scoped: `requestor` sees only own reservations; `area_admin` sees reservations for their area; `system_admin` sees all reservations; `maintenance` receives `403` | `GET /vehicleScheduling/reservations` | Feature 6 |
 | System admins and authorized area admins can approve pending reservations | `POST /vehicleScheduling/reservations/:id/approve` | Feature 6 |
 | System admins and authorized area admins can deny pending reservations with a required reason | `POST /vehicleScheduling/reservations/:id/deny` | Feature 6 |
