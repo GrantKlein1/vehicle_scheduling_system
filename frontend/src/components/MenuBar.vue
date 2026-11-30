@@ -20,6 +20,16 @@ const navItems = [
     to: { name: "drivers" },
     roles: ["admin", "system_admin", "area_admin", "maintenance"],
   },
+  {
+    title: "Area",
+    to: { name: "areas" },
+    roles: ["admin", "system_admin"],
+  },
+  {
+    title: "Reservation",
+    to: { name: "reservations" },
+    roles: ["requestor", "area_admin", "admin", "system_admin"],
+  },
 ];
 
 const visibleNavItems = computed(() =>
