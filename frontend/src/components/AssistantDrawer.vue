@@ -493,8 +493,31 @@ defineExpose({ messageInput, focusMessage });
   min-height: 0;
   min-width: 0;
   overflow-x: hidden;
-  overflow-y: auto;
+  overflow-y: scroll;
   overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
+  scrollbar-color: #801328 #efe6e8;
+}
+
+/* overflow:hidden cards shrink to 0 as flex items and clip instead of scrolling. */
+.assistant-drawer__scroll > * {
+  flex: 0 0 auto;
+  min-height: min-content;
+}
+
+.assistant-drawer__scroll::-webkit-scrollbar {
+  width: 12px;
+}
+
+.assistant-drawer__scroll::-webkit-scrollbar-track {
+  background: #efe6e8;
+}
+
+.assistant-drawer__scroll::-webkit-scrollbar-thumb {
+  background: #801328;
+  border: 2px solid #efe6e8;
+  border-radius: 999px;
 }
 
 .assistant-drawer__messages {
