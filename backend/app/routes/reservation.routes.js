@@ -3,6 +3,7 @@ import { authenticate } from "../authorization/authorization.js";
 import {
   createReservation,
   listReservations,
+  getReservationOptions,
   getReservation,
   approveReservation,
   denyReservation,
@@ -19,6 +20,7 @@ router.get("/reservations", listReservations);
 router.get("/reservations/:id/emails", listReservationEmails);
 router.put("/reservations/:id/emails/:emailId", rejectEmailMutation);
 router.delete("/reservations/:id/emails/:emailId", rejectEmailMutation);
+router.get("/reservations/options", getReservationOptions);
 router.get("/reservations/:id", getReservation);
 router.post("/reservations/:id/approve", approveReservation);
 router.post("/reservations/:id/deny", denyReservation);

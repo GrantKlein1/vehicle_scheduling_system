@@ -78,10 +78,6 @@ export default (sequelize, Sequelize) => {
         type: Sequelize.TEXT,
         allowNull: true,
       },
-      summaryFilePath: {
-        type: Sequelize.STRING(255),
-        allowNull: true,
-      },
     },
     {
       tableName: "reservations",

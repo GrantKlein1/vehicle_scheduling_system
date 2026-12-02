@@ -4,6 +4,10 @@ export function listReservations() {
   return apiClient.get("reservations");
 }
 
+export function getReservationOptions() {
+  return apiClient.get("reservations/options");
+}
+
 export function getReservation(id) {
   return apiClient.get(`reservations/${id}`);
 }

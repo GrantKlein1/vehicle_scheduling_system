@@ -2,8 +2,6 @@
  * Feature 6 — Reservation Management
  * Spec: features/feature-6-reservation-management.md
  */
-import fs from "fs";
-import path from "path";
 import request from "supertest";
 import app from "../server.js";
 import db from "../app/models/index.js";
@@ -625,35 +623,6 @@ describe("Feature 6 — Reservation Management", () => {
     });
   });
 
-  describe("US-6.7 — Generate Reservation Text Summary File", () => {
-    it("Text summary file created upon reservation creation", async () => {
-      const { token } = await signIn("requestor", {
-        fName: "Jane",
-        lName: "Doe",
-        email: "jdoe@eagles.oc.edu",
-      });
-      const vehicle = await createTestVehicle();
-
-      const res = await authed(token).post("/vehicleScheduling/reservations").send({
-        vehicleId: vehicle.id,
-        destinationName: "Summary Test Destination",
-        start: "2026-11-02 08:00",
-        end: "2026-11-02 12:00",
-      });
-
-      expect(res.status).toBe(201);
-      expect(res.body.summaryFilePath).toBeDefined();
-
-      const expectedPath = path.resolve(process.cwd(), res.body.summaryFilePath);
-      expect(fs.existsSync(expectedPath)).toBe(true);
-
-      const fileContent = fs.readFileSync(expectedPath, "utf8");
-      expect(fileContent).toContain("Jane Doe");
-      expect(fileContent).toContain("Summary Test Destination");
-      expect(fileContent).toContain("2026-11-02 08:00");
-    });
-  });
-
   describe("US-6.8 — Role-Based Access Control & Ownership Isolation", () => {
     it("Unauthenticated caller receives 401", async () => {
       const res = await request(app).get("/vehicleScheduling/reservations");
@@ -681,6 +650,60 @@ describe("Feature 6 — Reservation Management", () => {
       );
       expect(res.status).toBe(404);
       expect(res.body.message).toBe("Reservation not found.");
+    });
+
+    it("Area admin sees and can cancel own reservation for another area's vehicle, but cannot approve it", async () => {
+      const athletics = await createArea("Athletics");
+      const support = await createArea("Support Central");
+      const { token: areaToken, user: areaAdmin } = await signIn("area_admin", {
+        areaId: athletics.id,
+      });
+      const supportVehicle = await createTestVehicle({ areaAssigned: support.name });
+
+      const createRes = await authed(areaToken).post("/vehicleScheduling/reservations").send({
+        vehicleId: supportVehicle.id,
+        destinationName: "Away Game",
+        start: "2026-11-02T08:00:00Z",
+        end: "2026-11-02T12:00:00Z",
+        areaName: support.name,
+      });
+      expect(createRes.status).toBe(201);
+      const createdId = createRes.body.id;
+      expect(createRes.body.requestorId).toBe(areaAdmin.id);
+
+      const listRes = await authed(areaToken).get("/vehicleScheduling/reservations");
+      expect(listRes.status).toBe(200);
+      expect(listRes.body.some((r) => r.id === createdId)).toBe(true);
+
+      const getRes = await authed(areaToken).get(`/vehicleScheduling/reservations/${createdId}`);
+      expect(getRes.status).toBe(200);
+      expect(getRes.body.id).toBe(createdId);
+
+      const approveRes = await authed(areaToken).post(
+        `/vehicleScheduling/reservations/${createdId}/approve`
+      );
+      expect(approveRes.status).toBe(403);
+
+      const cancelRes = await authed(areaToken).post(
+        `/vehicleScheduling/reservations/${createdId}/cancel`
+      );
+      expect(cancelRes.status).toBe(200);
+      expect(cancelRes.body.status).toBe("cancelled");
+    });
+
+    it("Requestor can fetch reservation dropdown options (vehicles and areas)", async () => {
+      const { token: reqToken } = await signIn("requestor");
+      const { token: maintToken } = await signIn("maintenance");
+      const area = await createArea("Athletics");
+      const vehicle = await createTestVehicle({ areaAssigned: area.name });
+
+      const res = await authed(reqToken).get("/vehicleScheduling/reservations/options");
+      expect(res.status).toBe(200);
+      expect(res.body.vehicles.some((v) => v.id === vehicle.id)).toBe(true);
+      expect(res.body.areas.some((a) => a.name === area.name)).toBe(true);
+
+      const maintRes = await authed(maintToken).get("/vehicleScheduling/reservations/options");
+      expect(maintRes.status).toBe(403);
     });
   });
 });
