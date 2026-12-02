@@ -16,10 +16,6 @@ export function createReservation(payload) {
   return apiClient.post("reservations", payload);
 }
 
-export function listReservationEmails(id) {
-  return apiClient.get(`reservations/${id}/emails`);
-}
-
 export function approveReservation(id) {
   return apiClient.post(`reservations/${id}/approve`);
 }

@@ -26,6 +26,7 @@
     "jsonwebtoken": "^9.0.2",
     "morgan": "^1.10.0",
     "mysql2": "^3.12.0",
+    "nodemailer": "^10.6.3",
     "sequelize": "^6.37.5",
     "speckit-app": "file:..",
     "winston": "^3.17.0",

@@ -12,7 +12,6 @@ vi.mock("../src/services/reservationServices.js", () => ({
   getReservationOptions: vi.fn(),
   getReservation: vi.fn(),
   createReservation: vi.fn(),
-  listReservationEmails: vi.fn(),
   approveReservation: vi.fn(),
   denyReservation: vi.fn(),
   cancelReservation: vi.fn(),
@@ -79,7 +78,6 @@ describe("Feature 6 — Reservation Management Frontend", () => {
     });
 
     reservationServices.listReservations.mockResolvedValue({ data: sampleReservations });
-    reservationServices.listReservationEmails.mockResolvedValue({ data: [] });
     reservationServices.getReservationOptions.mockResolvedValue({
       data: {
         vehicles: [{ id: 1, make: "Ford", model: "Transit", year: 2022, areaAssigned: "Athletics", category: "Van" }],
@@ -235,61 +233,6 @@ describe("Feature 6 — Reservation Management Frontend", () => {
       })
     );
     expect(wrapper.vm.isCreateDialogOpen).toBe(false);
-  });
-
-  it("Reservation confirmation popup shows the signed-in user's email body", async () => {
-    setCurrentUser({
-      userId: 1,
-      email: "jdoe@eagles.oc.edu",
-      fName: "Jane",
-      lName: "Doe",
-      role: "requestor",
-      token: "jwt-token",
-    });
-    reservationServices.createReservation.mockResolvedValue({
-      data: { id: 3, requestorId: 1, status: "pending" },
-    });
-    reservationServices.listReservationEmails.mockResolvedValue({
-      data: [
-        {
-          event: "submitted",
-          recipientEmail: "admin@eagles.oc.edu",
-          recipientRole: "system_admin",
-          subject: "Vehicle request submitted",
-          body: "A vehicle request is waiting for your approval.",
-        },
-        {
-          event: "submitted",
-          recipientEmail: "jdoe@eagles.oc.edu",
-          recipientRole: "requestor",
-          subject: "Vehicle request submitted",
-          body: "Your vehicle request was submitted and is waiting for approval.\nDestination: Guthrie High School",
-        },
-      ],
-    });
-
-    const wrapper = mountView();
-    await wrapper.vm.$nextTick();
-    await new Promise((resolve) => setTimeout(resolve, 50));
-
-    wrapper.vm.reservationForm.vehicleId = 1;
-    wrapper.vm.reservationForm.destinationName = "Guthrie High School";
-    wrapper.vm.reservationForm.start = "2026-11-02 08:00";
-    wrapper.vm.reservationForm.end = "2026-11-02 12:00";
-    await wrapper.vm.handleCreateReservation();
-    await wrapper.vm.$nextTick();
-
-    expect(reservationServices.listReservationEmails).toHaveBeenCalledWith(3);
-    expect(wrapper.vm.isConfirmationOpen).toBe(true);
-    expect(wrapper.vm.confirmation.to).toBe("jdoe@eagles.oc.edu");
-    expect(wrapper.vm.confirmation.body).toContain(
-      "Your vehicle request was submitted and is waiting for approval."
-    );
-    expect(wrapper.vm.confirmation.body).not.toContain(
-      "A vehicle request is waiting for your approval."
-    );
-    expect(document.body.textContent).toContain("Reservation confirmation");
-    expect(document.body.textContent).toContain("jdoe@eagles.oc.edu");
   });
 
   it("Populates driverOptions with valid drivers only and autofills email when available", async () => {

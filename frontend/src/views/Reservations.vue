@@ -6,7 +6,6 @@ import {
   listReservations,
   getReservationOptions,
   createReservation,
-  listReservationEmails,
   approveReservation,
   denyReservation,
   cancelReservation,
@@ -153,8 +152,6 @@ async function loadSupportingData() {
 
 // Dialog States
 const isCreateDialogOpen = ref(false);
-const isConfirmationOpen = ref(false);
-const confirmation = ref({ to: "", subject: "", body: "" });
 const isDenyDialogOpen = ref(false);
 const isCancelDialogOpen = ref(false);
 
@@ -256,36 +253,11 @@ async function handleCreateReservation() {
   try {
     const res = await createReservation(payload);
     isCreateDialogOpen.value = false;
+    showSnackbar("Reservation submitted successfully!");
     await loadReservations();
     selectedReservationId.value = res.data.id;
-    await showRequestorConfirmation(res.data.id);
   } catch (err) {
     showSnackbar(err.response?.data?.message || "Failed to create reservation.", "error");
-  }
-}
-
-async function showRequestorConfirmation(reservationId) {
-  const userEmail = String(currentUser.value?.email || "").trim().toLowerCase();
-  try {
-    const emailRes = await listReservationEmails(reservationId);
-    const rows = Array.isArray(emailRes.data) ? emailRes.data : [];
-    const mine = rows.find(
-      (row) =>
-        row.event === "submitted" &&
-        String(row.recipientEmail || "").trim().toLowerCase() === userEmail
-    );
-    if (!mine?.body) {
-      showSnackbar("Reservation submitted. No confirmation was stored for your email.", "warning");
-      return;
-    }
-    confirmation.value = {
-      to: mine.recipientEmail,
-      subject: mine.subject || "Vehicle request submitted",
-      body: mine.body,
-    };
-    isConfirmationOpen.value = true;
-  } catch {
-    showSnackbar("Reservation submitted, but the confirmation could not be loaded.", "warning");
   }
 }
 
@@ -742,20 +714,6 @@ onMounted(async () => {
       </v-card>
     </v-dialog>
 
-    <v-dialog v-model="isConfirmationOpen" max-width="640">
-      <v-card>
-        <v-card-title class="pa-4 font-weight-bold">Reservation confirmation</v-card-title>
-        <v-card-text class="pa-4">
-          <p class="text-body-2 mb-1"><strong>To:</strong> {{ confirmation.to }}</p>
-          <p class="text-body-2 mb-3"><strong>Subject:</strong> {{ confirmation.subject }}</p>
-          <pre class="confirmation-body">{{ confirmation.body }}</pre>
-        </v-card-text>
-        <v-card-actions class="pa-4 justify-end">
-          <v-btn color="primary" variant="flat" @click="isConfirmationOpen = false">Close</v-btn>
-        </v-card-actions>
-      </v-card>
-    </v-dialog>
-
     <!-- Snackbar -->
     <v-snackbar v-model="snackbar.show" :color="snackbar.color" timeout="4000">
       {{ snackbar.text }}
@@ -767,12 +725,6 @@ onMounted(async () => {
 </template>
 
 <style scoped>
-.confirmation-body {
-  white-space: pre-wrap;
-  font-family: inherit;
-  margin: 0;
-}
-
 .reservations-view :deep(.v-card--variant-outlined) {
   color: rgb(var(--v-theme-on-surface));
   border-color: rgb(var(--v-theme-outline));
