@@ -706,4 +706,181 @@ describe("Feature 6 — Reservation Management", () => {
       expect(maintRes.status).toBe(403);
     });
   });
+
+  describe("Multiple vehicles and admin reassignment", () => {
+    it("Requestor can reserve more than one vehicle on a single reservation", async () => {
+      const { token } = await signIn("requestor");
+      const van = await createTestVehicle({ make: "Ford", model: "Transit", category: "Van" });
+      const car = await createTestVehicle({
+        make: "Chevy",
+        model: "Malibu",
+        category: "Car",
+        year: 2023,
+      });
+
+      const res = await authed(token).post("/vehicleScheduling/reservations").send({
+        vehicleIds: [van.id, car.id],
+        destinationName: "Edmond High School",
+        start: "2026-11-02T08:00:00Z",
+        end: "2026-11-02T12:00:00Z",
+      });
+
+      expect(res.status).toBe(201);
+      expect(res.body.vehicleId).toBe(van.id);
+      expect(res.body.vehicles.map((vehicle) => vehicle.id)).toEqual([van.id, car.id]);
+      expect(res.body.vehicleName).toContain("Ford Transit");
+      expect(res.body.vehicleName).toContain("Chevy Malibu");
+
+      const second = await authed(token).post("/vehicleScheduling/reservations").send({
+        vehicleId: car.id,
+        destinationName: "Guthrie High School",
+        start: "2026-11-02T09:00:00Z",
+        end: "2026-11-02T11:00:00Z",
+      });
+      expect(second.status).toBe(400);
+      expect(second.body.message).toBe(
+        "The requested vehicle is not available for the selected dates."
+      );
+    });
+
+    it("Rejects a passenger count above the combined seat capacity", async () => {
+      const { token } = await signIn("requestor");
+      const van = await createTestVehicle({ passengerCapacity: 12 });
+      const car = await createTestVehicle({
+        make: "Chevy",
+        model: "Malibu",
+        year: 2023,
+        category: "Car",
+        passengerCapacity: 5,
+      });
+
+      const over = await authed(token).post("/vehicleScheduling/reservations").send({
+        vehicleIds: [van.id, car.id],
+        destinationName: "Edmond High School",
+        start: "2026-11-06T08:00:00Z",
+        end: "2026-11-06T12:00:00Z",
+        passengers: 18,
+      });
+      expect(over.status).toBe(400);
+      expect(over.body.message).toBe(
+        "Passenger count exceeds the selected vehicles' capacity."
+      );
+
+      const within = await authed(token).post("/vehicleScheduling/reservations").send({
+        vehicleIds: [van.id, car.id],
+        destinationName: "Edmond High School",
+        start: "2026-11-06T08:00:00Z",
+        end: "2026-11-06T12:00:00Z",
+        passengers: 17,
+      });
+      expect(within.status).toBe(201);
+      expect(within.body.passengers).toBe(17);
+    });
+
+    it("System admin can change the vehicles on a pending reservation", async () => {
+      const { token } = await signIn("system_admin");
+      const { user } = await signIn("requestor");
+      const current = await createTestVehicle();
+      const replacement = await createTestVehicle({ make: "Chevy", model: "Malibu", year: 2023 });
+      const reservation = await db.reservation.create({
+        requestorId: user.id,
+        vehicleId: current.id,
+        vehicleName: "2022 Ford Transit",
+        destinationName: "Campus visit",
+        start: new Date("2026-11-02T08:00:00Z"),
+        end: new Date("2026-11-02T12:00:00Z"),
+        areaName: "Athletics",
+        status: "pending",
+      });
+
+      const res = await authed(token)
+        .put(`/vehicleScheduling/reservations/${reservation.id}/vehicles`)
+        .send({ vehicleId: replacement.id });
+
+      expect(res.status).toBe(200);
+      expect(res.body.vehicleId).toBe(replacement.id);
+      expect(res.body.vehicles).toEqual([
+        { id: replacement.id, name: "2023 Chevy Malibu" },
+      ]);
+    });
+
+    it("Area admin can change vehicles in their area and not outside it", async () => {
+      const athletics = await createArea("Athletics");
+      const support = await createArea("Support Central");
+      const { token } = await signIn("area_admin", { areaId: athletics.id });
+      const { user } = await signIn("requestor");
+      const athleticsVehicle = await createTestVehicle({ areaAssigned: "Athletics" });
+      const otherVehicle = await createTestVehicle({
+        make: "Chevy",
+        model: "Malibu",
+        year: 2023,
+        areaAssigned: "Athletics",
+      });
+      const supportVehicle = await createTestVehicle({ areaAssigned: "Support Central" });
+
+      const ownArea = await db.reservation.create({
+        requestorId: user.id,
+        vehicleId: athleticsVehicle.id,
+        vehicleName: "2022 Ford Transit",
+        destinationName: "Home game",
+        start: new Date("2026-11-04T08:00:00Z"),
+        end: new Date("2026-11-04T12:00:00Z"),
+        areaName: "Athletics",
+        status: "approved",
+      });
+      const otherArea = await db.reservation.create({
+        requestorId: user.id,
+        vehicleId: supportVehicle.id,
+        vehicleName: "2022 Ford Transit",
+        destinationName: "Away game",
+        start: new Date("2026-11-05T08:00:00Z"),
+        end: new Date("2026-11-05T12:00:00Z"),
+        areaName: "Support Central",
+        status: "pending",
+      });
+
+      const changed = await authed(token)
+        .put(`/vehicleScheduling/reservations/${ownArea.id}/vehicles`)
+        .send({ vehicleIds: [otherVehicle.id] });
+      expect(changed.status).toBe(200);
+      expect(changed.body.vehicleId).toBe(otherVehicle.id);
+
+      const denied = await authed(token)
+        .put(`/vehicleScheduling/reservations/${otherArea.id}/vehicles`)
+        .send({ vehicleIds: [athleticsVehicle.id] });
+      expect(denied.status).toBe(403);
+      expect(denied.body.message).toBe("Area admin access restricted.");
+    });
+
+    it("Requestor cannot change vehicles, and a denied reservation stays fixed", async () => {
+      const { token, user } = await signIn("requestor");
+      const { token: adminToken } = await signIn("system_admin");
+      const vehicle = await createTestVehicle();
+      const other = await createTestVehicle({ make: "Chevy", model: "Malibu", year: 2023 });
+      const reservation = await db.reservation.create({
+        requestorId: user.id,
+        vehicleId: vehicle.id,
+        vehicleName: "2022 Ford Transit",
+        destinationName: "Campus visit",
+        start: new Date("2026-11-02T08:00:00Z"),
+        end: new Date("2026-11-02T12:00:00Z"),
+        status: "pending",
+      });
+
+      const requestorChange = await authed(token)
+        .put(`/vehicleScheduling/reservations/${reservation.id}/vehicles`)
+        .send({ vehicleId: other.id });
+      expect(requestorChange.status).toBe(403);
+      expect(requestorChange.body.message).toBe("Admin role required.");
+
+      reservation.status = "denied";
+      await reservation.save();
+
+      const adminChange = await authed(adminToken)
+        .put(`/vehicleScheduling/reservations/${reservation.id}/vehicles`)
+        .send({ vehicleId: other.id });
+      expect(adminChange.status).toBe(400);
+      expect(adminChange.body.message).toBe("This reservation's vehicles cannot be changed.");
+    });
+  });
 });

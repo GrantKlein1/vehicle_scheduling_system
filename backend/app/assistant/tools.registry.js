@@ -6,7 +6,9 @@ import { CATEGORIES } from "../controllers/vehicle.controller.js";
 import { VEHICLE_STATUSES } from "../models/vehicle.model.js";
 import { RESERVATION_STATUSES } from "../models/reservation.model.js";
 import {
+  blockedVehicleIdSet,
   canSeeReservation,
+  firstOverlapForVehicle,
   reservationScopeWhere,
   validateReservationInput,
   vehicleDisplayName,
@@ -236,26 +238,8 @@ async function checkVehicleAvailability(_user, args) {
     return ok([]);
   }
 
-  const conflicts = await db.reservation.findAll({
-    where: {
-      vehicleId: { [Op.in]: vehicles.map((vehicle) => vehicle.id) },
-      status: { [Op.in]: ["pending", "approved"] },
-      start: { [Op.lt]: endDate },
-      end: { [Op.gt]: startDate },
-    },
-    attributes: ["vehicleId"],
-  });
-  const blocked = new Set(conflicts.map((row) => row.vehicleId));
+  const blocked = await blockedVehicleIdSet(startDate, endDate);
   return ok(vehicles.filter((vehicle) => !blocked.has(vehicle.id)).map(toAvailableVehicle));
-}
-
-function overlapWhere(vehicleIds, startDate, endDate) {
-  return {
-    vehicleId: { [Op.in]: vehicleIds },
-    status: { [Op.in]: ["pending", "approved"] },
-    start: { [Op.lt]: endDate },
-    end: { [Op.gt]: startDate },
-  };
 }
 
 function blockReservation(row) {
@@ -266,18 +250,6 @@ function blockReservation(row) {
     end: row.end.toISOString(),
     destinationName: row.destinationName,
   };
-}
-
-async function firstOverlapForVehicle(vehicleId, startDate, endDate) {
-  return db.reservation.findOne({
-    where: {
-      vehicleId,
-      status: { [Op.in]: ["pending", "approved"] },
-      start: { [Op.lt]: endDate },
-      end: { [Op.gt]: startDate },
-    },
-    order: [["id", "ASC"]],
-  });
 }
 
 async function explainForVehicle(vehicle, startDate, endDate) {
@@ -338,15 +310,7 @@ async function explainVehicleBlock(_user, args) {
     return ok({ reason: "none" });
   }
 
-  const conflicts = await db.reservation.findAll({
-    where: overlapWhere(
-      vehicles.map((vehicle) => vehicle.id),
-      startDate,
-      endDate
-    ),
-    attributes: ["vehicleId"],
-  });
-  const blockedIds = new Set(conflicts.map((row) => row.vehicleId));
+  const blockedIds = await blockedVehicleIdSet(startDate, endDate);
   const overlapVehicle = vehicles.find((vehicle) => blockedIds.has(vehicle.id));
   if (overlapVehicle) {
     return explainForVehicle(overlapVehicle, startDate, endDate);

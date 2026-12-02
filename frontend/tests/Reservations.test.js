@@ -15,6 +15,7 @@ vi.mock("../src/services/reservationServices.js", () => ({
   approveReservation: vi.fn(),
   denyReservation: vi.fn(),
   cancelReservation: vi.fn(),
+  updateReservationVehicles: vi.fn(),
 }));
 
 vi.mock("../src/services/destinationServices.js", () => ({
@@ -217,7 +218,7 @@ describe("Feature 6 — Reservation Management Frontend", () => {
     wrapper.vm.openCreateDialog();
     expect(wrapper.vm.isCreateDialogOpen).toBe(true);
 
-    wrapper.vm.reservationForm.vehicleId = 1;
+    wrapper.vm.reservationForm.vehicleIds = [1];
     wrapper.vm.reservationForm.destinationName = "Guthrie High School";
     wrapper.vm.reservationForm.start = "2026-11-02 08:00";
     wrapper.vm.reservationForm.end = "2026-11-02 12:00";
@@ -227,6 +228,7 @@ describe("Feature 6 — Reservation Management Frontend", () => {
     expect(reservationServices.createReservation).toHaveBeenCalledWith(
       expect.objectContaining({
         vehicleId: 1,
+        vehicleIds: [1],
         destinationName: "Guthrie High School",
         start: "2026-11-02 08:00",
         end: "2026-11-02 12:00",
@@ -249,6 +251,110 @@ describe("Feature 6 — Reservation Management Frontend", () => {
     expect(wrapper.vm.driverOptions).toEqual(["Sam Driver"]);
     wrapper.vm.onDriverChange("Sam Driver");
     expect(wrapper.vm.reservationForm.driverEmail).toBe("sdriver@eagles.oc.edu");
+  });
+
+  it("Create form sends every selected vehicle", async () => {
+    reservationServices.getReservationOptions.mockResolvedValue({
+      data: {
+        vehicles: [
+          { id: 1, make: "Ford", model: "Transit", year: 2022, areaAssigned: "Athletics", category: "Van" },
+          { id: 2, make: "Chevy", model: "Malibu", year: 2023, areaAssigned: "Athletics", category: "Car" },
+        ],
+        areas: [{ id: 1, name: "Athletics" }],
+      },
+    });
+    reservationServices.createReservation.mockResolvedValue({
+      data: { id: 4, vehicleId: 1, vehicleIds: [1, 2] },
+    });
+
+    const wrapper = mountView();
+    await wrapper.vm.$nextTick();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+
+    wrapper.vm.openCreateDialog();
+    wrapper.vm.reservationForm.vehicleIds = [1, 2];
+    wrapper.vm.reservationForm.destinationName = "Edmond High School";
+    wrapper.vm.reservationForm.start = "2026-11-02 08:00";
+    wrapper.vm.reservationForm.end = "2026-11-02 12:00";
+    await wrapper.vm.handleCreateReservation();
+
+    expect(reservationServices.createReservation).toHaveBeenCalledWith(
+      expect.objectContaining({
+        vehicleIds: [1, 2],
+        vehicleId: 1,
+      })
+    );
+  });
+
+  it("System admin can replace vehicles on a pending reservation", async () => {
+    reservationServices.updateReservationVehicles.mockResolvedValue({
+      data: { ...sampleReservations[0], vehicleId: 2, vehicleName: "2023 Chevy Malibu" },
+    });
+
+    const wrapper = mountView();
+    await wrapper.vm.$nextTick();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+
+    expect(wrapper.vm.canChangeVehicles).toBe(true);
+    expect(wrapper.text()).toContain("Save vehicles");
+
+    wrapper.vm.vehicleEditIds = [2];
+    await wrapper.vm.saveVehicles();
+    expect(reservationServices.updateReservationVehicles).toHaveBeenCalledWith(1, {
+      vehicleIds: [2],
+    });
+  });
+
+  it("Create form shows the combined rider limit for the selected vehicles", async () => {
+    reservationServices.getReservationOptions.mockResolvedValue({
+      data: {
+        vehicles: [
+          { id: 1, make: "Ford", model: "Transit", year: 2022, areaAssigned: "Athletics", category: "Van", passengerCapacity: 12 },
+          { id: 2, make: "Chevy", model: "Malibu", year: 2023, areaAssigned: "Athletics", category: "Car", passengerCapacity: 5 },
+        ],
+        areas: [{ id: 1, name: "Athletics" }],
+      },
+    });
+
+    const wrapper = mountView();
+    await wrapper.vm.$nextTick();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+
+    wrapper.vm.openCreateDialog();
+    wrapper.vm.reservationForm.vehicleIds = [1, 2];
+    await wrapper.vm.$nextTick();
+
+    expect(wrapper.vm.maximumRiders).toBe(17);
+    expect(wrapper.vm.maximumRidersLabel).toBe("Maximum riders: 17 people");
+    expect(document.body.textContent).toContain("Maximum riders: 17 people");
+
+    wrapper.vm.reservationForm.passengers = 18;
+    wrapper.vm.reservationForm.destinationName = "Edmond High School";
+    wrapper.vm.reservationForm.start = "2026-11-02 08:00";
+    wrapper.vm.reservationForm.end = "2026-11-02 12:00";
+    await wrapper.vm.handleCreateReservation();
+    expect(reservationServices.createReservation).not.toHaveBeenCalled();
+    expect(wrapper.vm.reservationFormErrors.passengers).toBe(
+      "Only 17 people can ride in the selected vehicles."
+    );
+  });
+
+  it("Requestor cannot change vehicles on a reservation", async () => {
+    setCurrentUser({
+      userId: 10,
+      email: "jane@eagles.oc.edu",
+      fName: "Jane",
+      lName: "Doe",
+      role: "requestor",
+      token: "jwt-token",
+    });
+
+    const wrapper = mountView();
+    await wrapper.vm.$nextTick();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+
+    expect(wrapper.vm.canChangeVehicles).toBe(false);
+    expect(wrapper.text()).not.toContain("Save vehicles");
   });
 });
 
