@@ -13,7 +13,7 @@ import {
   makesForCategory,
   modelsForMake,
 } from "../config/vehicleCatalog.js";
-import { canonicalVehicleColor } from "../../../backend/app/config/vehicleColors.js";
+import { VEHICLE_COLOR_NAMES, canonicalVehicleColor } from "../../../backend/app/config/vehicleColors.js";
 import {
   formatDate,
   formatMileage,
@@ -988,9 +988,10 @@ onMounted(async () => {
                 />
               </v-col>
               <v-col cols="12" sm="6">
-                <v-text-field
+                <v-combobox
                   :model-value="form.color"
                   label="Color"
+                  :items="VEHICLE_COLOR_NAMES"
                   :error-messages="vehicleErrors.color"
                   @update:model-value="setColor"
                   @update:focused="focused => onVehicleBlur('color', focused)"
