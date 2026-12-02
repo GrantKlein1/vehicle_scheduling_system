@@ -12,11 +12,15 @@ import {
   syncTestDatabase,
 } from "./helpers.js";
 
+let signInSerial = 0;
+
 async function signIn(role, overrides = {}) {
+  signInSerial += 1;
+  const unique = `${role}-${signInSerial}-${Date.now()}`;
   const userOverrides = {
     role,
-    email: `${role}-${Date.now()}@eagles.oc.edu`,
-    googleSub: `sub-${role}-${Date.now()}`,
+    email: `${unique}@eagles.oc.edu`,
+    googleSub: `sub-${unique}`,
     ...overrides,
   };
 

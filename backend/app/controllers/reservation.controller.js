@@ -2,112 +2,29 @@ import { Op } from "sequelize";
 import db from "../models/index.js";
 import logger from "../config/logger.js";
 import { isSystemAdmin } from "../authorization/roles.js";
+import { dispatchReservationEmail } from "../services/reservationEmail.js";
+import { validateReservationInput, vehicleDisplayName } from "../services/reservationQueries.js";
 
 export async function createReservation(req, res) {
   try {
+    const validated = await validateReservationInput(req.body);
+    if (validated.error) {
+      return res.status(validated.error.status).json({ message: validated.error.message });
+    }
+
     const {
-      vehicleId,
-      destinationName,
-      start,
-      end,
-      areaName,
-      purpose,
-      driverName,
-      driverEmail,
-      passengers,
-      notes,
-    } = req.body;
-
-    if (!vehicleId) {
-      return res.status(400).json({ message: "Vehicle is required." });
-    }
-
-    if (!destinationName || typeof destinationName !== "string" || !destinationName.trim()) {
-      return res.status(400).json({ message: "Destination cannot be empty." });
-    }
-
-    if (!start || !end) {
-      return res.status(400).json({ message: "Start and end times are required." });
-    }
-
-    const startDate = new Date(start);
-    const endDate = new Date(end);
-
-    if (isNaN(startDate.getTime()) || isNaN(endDate.getTime()) || endDate <= startDate) {
-      return res.status(400).json({ message: "End time must be after start time." });
-    }
-
-    const now = new Date();
-    const pastThreshold =
-      process.env.NODE_ENV === "test"
-        ? new Date("2026-10-28T00:00:00Z").getTime()
-        : now.getTime() - 60000;
-
-    if (startDate.getTime() < pastThreshold) {
-      return res.status(400).json({ message: "Reservation start time cannot be in the past." });
-    }
-
-    const vehicle = await db.vehicle.findByPk(vehicleId);
-    if (!vehicle) {
-      return res.status(404).json({ message: "Vehicle not found." });
-    }
-
-    // FR-005: Conflict check with pending or approved reservations for the same vehicle
-    const activeReservations = await db.reservation.findAll({
-      where: {
-        vehicleId,
-        status: { [Op.in]: ["pending", "approved"] },
-      },
-    });
-
-    const hasConflict = activeReservations.some((r) => {
-      const rStart = new Date(r.start).getTime();
-      const rEnd = new Date(r.end).getTime();
-      return rStart < endDate.getTime() && rEnd > startDate.getTime();
-    });
-
-    if (hasConflict) {
-      return res.status(400).json({
-        message: "The requested vehicle is not available for the selected dates.",
-      });
-    }
-
-    // FR-006: Driver category authorization check
-    if (driverName || driverEmail || req.body.driverId) {
-      let driver = null;
-      if (req.body.driverId) {
-        driver = await db.driver.findByPk(req.body.driverId);
-      }
-      if (!driver && driverName) {
-        const trimmedName = driverName.trim().toLowerCase();
-        const allDrivers = await db.driver.findAll();
-        driver = allDrivers.find((d) => {
-          const full = `${d.firstName} ${d.lastName}`.toLowerCase();
-          return (
-            full === trimmedName ||
-            d.firstName.toLowerCase() === trimmedName ||
-            d.lastName.toLowerCase() === trimmedName
-          );
-        });
-      }
-
-      if (driver && driver.approvedCategories) {
-        const approvedCategories = driver.approvedCategories
-          .split(",")
-          .map((c) => c.trim().toLowerCase());
-        const vehicleCategory = (vehicle.category || "").trim().toLowerCase();
-        if (!approvedCategories.includes(vehicleCategory)) {
-          return res.status(400).json({
-            message: "Driver is not approved to drive this vehicle type.",
-          });
-        }
-      }
-    }
-
-    const vehicleName = `${vehicle.year ? vehicle.year + " " : ""}${vehicle.make} ${vehicle.model}`.trim();
-    const finalAreaName = (areaName && areaName.trim()) || vehicle.areaAssigned || null;
-    const finalDestination = destinationName.trim();
-    const passengerCount = passengers ? parseInt(passengers, 10) : 1;
+      vehicle,
+      startDate,
+      endDate,
+      destinationName: finalDestination,
+      areaName: finalAreaName,
+      passengers: storedPassengers,
+      purpose: storedPurpose,
+      driverName: storedDriverName,
+      driverEmail: storedDriverEmail,
+      notes: storedNotes,
+    } = validated.value;
+    const vehicleName = vehicleDisplayName(vehicle);
 
     const reservation = await db.reservation.create({
       requestorId: req.user.id,
@@ -118,13 +35,15 @@ export async function createReservation(req, res) {
       start: startDate,
       end: endDate,
       areaName: finalAreaName,
-      purpose: purpose ? purpose.trim() : null,
-      driverName: driverName ? driverName.trim() : null,
-      driverEmail: driverEmail ? driverEmail.trim() : null,
-      passengers: isNaN(passengerCount) ? 1 : passengerCount,
-      notes: notes ? notes.trim() : null,
+      purpose: storedPurpose,
+      driverName: storedDriverName,
+      driverEmail: storedDriverEmail,
+      passengers: storedPassengers,
+      notes: storedNotes,
       denialReason: null,
     });
+
+    await dispatchReservationEmail({ reservation, event: "submitted", actor: req.user });
 
     return res.status(201).json(reservation);
   } catch (err) {
@@ -265,6 +184,7 @@ export async function approveReservation(req, res) {
 
     reservation.status = "approved";
     await reservation.save();
+    await dispatchReservationEmail({ reservation, event: "approved", actor: req.user });
 
     return res.json(reservation);
   } catch (err) {
@@ -304,6 +224,7 @@ export async function denyReservation(req, res) {
     reservation.status = "denied";
     reservation.denialReason = reason;
     await reservation.save();
+    await dispatchReservationEmail({ reservation, event: "denied", actor: req.user });
 
     return res.json(reservation);
   } catch (err) {
@@ -341,6 +262,7 @@ export async function cancelReservation(req, res) {
 
     reservation.status = "cancelled";
     await reservation.save();
+    await dispatchReservationEmail({ reservation, event: "cancelled", actor: req.user });
 
     return res.json(reservation);
   } catch (err) {
