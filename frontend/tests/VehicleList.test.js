@@ -605,6 +605,80 @@ describe("Feature 2 — Vehicle Management", () => {
       await clickFilterOption("vehicle-status-filter", "Available");
       expect(listModelOrder()).toEqual(["F-150"]);
     });
+
+    it("Clear filters resets search, status, and type", async () => {
+      setCurrentUser(userWithRole("admin"));
+      const fordF150 = {
+        ...ford,
+        id: 1,
+        category: "Truck",
+        status: "available",
+        licensePlateNumber: "OC1101",
+      };
+      const chevyMalibu = {
+        ...malibu,
+        id: 2,
+        category: "Car",
+        status: "in_repair",
+        licensePlateNumber: "OC4104",
+      };
+      catalog = [fordF150, chevyMalibu];
+
+      function listModelOrder() {
+        return [...document.querySelectorAll(".vehicle-list-item")].map((node) => {
+          if (node.textContent.includes("F-150")) {
+            return "F-150";
+          }
+          if (node.textContent.includes("Malibu")) {
+            return "Malibu";
+          }
+          throw new Error(`Unexpected vehicle list item: ${node.textContent}`);
+        });
+      }
+
+      async function clickChip(groupClass, label) {
+        const chip = [...document.querySelectorAll(`.${groupClass} .v-chip`)].find(
+          (node) => node.textContent.trim() === label
+        );
+        if (!chip) {
+          throw new Error(`Missing ${label} in ${groupClass}`);
+        }
+        chip.click();
+        await flushPromises();
+      }
+
+      const { wrapper } = await mountVehicles();
+      const search = labeled(wrapper, "VTextField", "Search vehicles");
+      await search.find("input").setValue("F-150");
+      await flushPromises();
+      expect(listModelOrder()).toEqual(["F-150"]);
+
+      const clearButton = wrapper
+        .findAll("button")
+        .find((button) => button.text().trim() === "Clear filters");
+      expect(clearButton.attributes("disabled")).toBeUndefined();
+      await clearButton.trigger("click");
+      await flushPromises();
+      expect(listModelOrder()).toEqual(["F-150", "Malibu"]);
+      expect(search.find("input").element.value).toBe("");
+
+      await clickChip("vehicle-panel", "Status");
+      await clickChip("vehicle-status-filter", "Available");
+      await clickChip("vehicle-panel", "Type");
+      await clickChip("vehicle-type-filter", "Truck");
+      expect(listModelOrder()).toEqual(["F-150"]);
+
+      const clearAgain = wrapper
+        .findAll("button")
+        .find((button) => button.text().trim() === "Clear filters");
+      await clearAgain.trigger("click");
+      await flushPromises();
+
+      expect(document.querySelector(".vehicle-status-filter")).toBeNull();
+      expect(document.querySelector(".vehicle-type-filter")).toBeNull();
+      expect(listModelOrder()).toEqual(["F-150", "Malibu"]);
+      expect(clearAgain.attributes("disabled")).toBeDefined();
+    });
   });
 
   describe("US-2.4 — Row Action Icons", () => {

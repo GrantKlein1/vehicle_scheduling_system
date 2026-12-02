@@ -156,6 +156,24 @@ const filtered = computed(() => {
   return sortVehicles(list, sortKey.value, sortDirection.value);
 });
 
+const hasActiveFilters = computed(() => {
+  return (
+    String(search.value ?? "").trim() !== "" ||
+    statusOpen.value ||
+    typeOpen.value ||
+    selectedStatuses.value.length > 0 ||
+    selectedCategories.value.length > 0
+  );
+});
+
+function clearFilters() {
+  search.value = "";
+  selectedStatuses.value = [];
+  selectedCategories.value = [];
+  statusOpen.value = false;
+  typeOpen.value = false;
+}
+
 function plateLabel(vehicle) {
   return vehicle.licensePlateNumber || "No plate";
 }
@@ -206,6 +224,15 @@ function plateLabel(vehicle) {
           @click="sortDirection = sortDirection === 'asc' ? 'desc' : 'asc'"
         >
           <v-icon :icon="sortDirection === 'asc' ? 'mdi-arrow-up' : 'mdi-arrow-down'" />
+        </v-btn>
+        <v-btn
+          class="vehicle-clear-filters"
+          size="small"
+          variant="text"
+          :disabled="!hasActiveFilters"
+          @click="clearFilters"
+        >
+          Clear filters
         </v-btn>
       </div>
       <v-chip-group
