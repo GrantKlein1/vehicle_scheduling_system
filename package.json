@@ -21,7 +21,8 @@
     "agility:export": "node scripts/export-agility-import.mjs --project \"Speckit App\"",
     "agility:push": "node scripts/push-agility-api.mjs",
     "agility:push:dry-run": "node scripts/push-agility-api.mjs --dry-run",
-    "agility:verify": "node scripts/push-agility-api.mjs --verify"
+    "agility:verify": "node scripts/push-agility-api.mjs --verify",
+    "catalog:vehicles": "node scripts/build-vehicle-catalog.mjs"
   },
   "devDependencies": {
     "md-mermaid-pdf": "^0.1.7"
