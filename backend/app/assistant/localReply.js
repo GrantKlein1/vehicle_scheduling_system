@@ -138,13 +138,15 @@ function markdownTable(headers, rows) {
   if (rows.length === 0) {
     return "";
   }
+  const shown = rows.slice(0, TABLE_LIMIT);
   const head = `| ${headers.join(" | ")} |`;
   const divider = `| ${headers.map(() => "---").join(" | ")} |`;
-  const body = rows
-    .slice(0, TABLE_LIMIT)
-    .map((row) => `| ${row.map(escapeCell).join(" | ")} |`)
-    .join("\n");
-  return `${head}\n${divider}\n${body}`;
+  const body = shown.map((row) => `| ${row.map(escapeCell).join(" | ")} |`).join("\n");
+  const table = `${head}\n${divider}\n${body}`;
+  if (rows.length > TABLE_LIMIT) {
+    return `${table}\n\nShowing ${TABLE_LIMIT} of ${rows.length}.`;
+  }
+  return table;
 }
 
 function countSentence(label, count) {
@@ -152,22 +154,51 @@ function countSentence(label, count) {
   return `${count} ${noun}.`;
 }
 
-function formatReservations(rows) {
-  const list = Array.isArray(rows) ? rows : [];
-  const intro = countSentence("pending reservations", list.length);
-  if (list.length === 0) {
-    return intro;
+function tripHasPassed(row, now) {
+  const end = new Date(row?.end);
+  if (Number.isNaN(end.getTime())) {
+    return false;
   }
-  const table = markdownTable(
-    ["status", "vehicle", "destination", "start"],
-    list.map((row) => [
-      row.status,
-      row.vehicleName,
-      row.destinationName,
-      formatChicagoStart(row.start),
-    ])
-  );
-  return `${intro}\n\n${table}`;
+  const clock = now instanceof Date ? now : new Date();
+  return end.getTime() <= clock.getTime();
+}
+
+function formatReservations(rows, now, capped) {
+  const list = Array.isArray(rows) ? rows : [];
+  const ahead = [];
+  const past = [];
+  for (const row of list) {
+    if (tripHasPassed(row, now)) {
+      past.push(row);
+    } else {
+      ahead.push(row);
+    }
+  }
+  const noun = ahead.length === 1 ? "reservation" : "reservations";
+  const parts = [`${ahead.length} pending ${noun} still ahead.`];
+  if (ahead.length > 0) {
+    parts.push(
+      markdownTable(
+        ["status", "vehicle", "destination", "start"],
+        ahead.map((row) => [
+          row.status,
+          row.vehicleName,
+          row.destinationName,
+          formatChicagoStart(row.start),
+        ])
+      )
+    );
+  }
+  if (past.length > 0) {
+    const names = past
+      .map((row) => `${row.vehicleName} to ${row.destinationName}`)
+      .join(", ");
+    parts.push(`Still pending, but the trip time has passed: ${names}.`);
+  }
+  if (capped) {
+    parts.push("At least 50 pending reservations match. There may be more.");
+  }
+  return parts.join("\n\n");
 }
 
 function formatVehicles(rows, statusLabel) {
@@ -222,72 +253,119 @@ function formatDestinations(rows) {
   return `${intro}\n\n${table}`;
 }
 
-function formatVanDrivers(rows) {
+function categoryNames(raw) {
+  if (!raw) {
+    return [];
+  }
+  const parts =
+    typeof raw === "string"
+      ? raw.split(",")
+      : Array.isArray(raw)
+        ? raw
+        : [];
+  return parts.map((part) => String(part).trim().toLowerCase()).filter(Boolean);
+}
+
+function hasCategory(row, category) {
+  return categoryNames(row.approvedCategories).includes(category.toLowerCase());
+}
+
+function licenseIsExpired(row, todayYmd) {
+  const raw = row?.driverLicenseExpDate;
+  if (typeof raw !== "string") {
+    return false;
+  }
+  const match = raw.match(/^(\d{4}-\d{2}-\d{2})/);
+  if (!match) {
+    return false;
+  }
+  return match[1] < todayYmd;
+}
+
+function ineligibility(row, todayYmd) {
+  if (String(row?.status ?? "").trim().toLowerCase() === "expired") {
+    return "expired";
+  }
+  if (licenseIsExpired(row, todayYmd)) {
+    return "license expired";
+  }
+  return null;
+}
+
+function splitByEligibility(rows, todayYmd, category) {
   const list = Array.isArray(rows) ? rows : [];
-  const vanDrivers = list.filter((row) => {
-    const raw = row.approvedCategories;
-    if (!raw) {
-      return false;
+  const eligible = [];
+  const blocked = [];
+  for (const row of list) {
+    if (category && !hasCategory(row, category)) {
+      continue;
     }
-    const categories =
-      typeof raw === "string"
-        ? raw.split(",").map((part) => part.trim())
-        : Array.isArray(raw)
-          ? raw
-          : [];
-    return categories.includes("Van");
-  });
-  const intro = countSentence("drivers approved for Van", vanDrivers.length);
-  if (vanDrivers.length === 0) {
-    return intro;
+    const reason = ineligibility(row, todayYmd);
+    if (reason) {
+      blocked.push({ name: row.name, reason });
+    } else {
+      eligible.push(row);
+    }
   }
-  const headers = ["name"];
-  if (vanDrivers.some((row) => row.status != null && row.status !== "")) {
-    headers.push("status");
-  }
-  const table = markdownTable(
-    headers,
-    vanDrivers.map((row) => {
-      const cells = [row.name];
-      if (headers.length > 1) {
-        cells.push(row.status ?? "");
-      }
-      return cells;
-    })
-  );
-  return `${intro}\n\n${table}`;
+  return { eligible, blocked };
 }
 
-function formatDrivers(rows) {
-  const list = Array.isArray(rows) ? rows : [];
-  const intro = countSentence("drivers", list.length);
-  if (list.length === 0) {
-    return intro;
+function blockedSentence(blocked) {
+  if (blocked.length === 0) {
+    return "";
   }
-  const headers = ["name"];
-  if (list.some((row) => row.status != null && row.status !== "")) {
-    headers.push("status");
-  }
-  const table = markdownTable(
-    headers,
-    list.map((row) => {
-      const cells = [row.name];
-      if (headers.length > 1) {
-        cells.push(row.status ?? "");
-      }
-      return cells;
-    })
-  );
-  return `${intro}\n\n${table}`;
+  const names = blocked.map((row) => `${row.name} (${row.reason})`).join(", ");
+  return `Not eligible: ${names}.`;
 }
 
-async function handlePending(user) {
+function formatCategoryDrivers(rows, category, now) {
+  const today = chicagoYmd(now instanceof Date ? now : new Date());
+  const { eligible, blocked } = splitByEligibility(rows, today, category);
+  const noun = eligible.length === 1 ? "driver" : "drivers";
+  const intro = `${eligible.length} ${noun} can drive a ${category}.`;
+  const parts = [intro];
+  if (eligible.length > 0) {
+    parts.push(
+      markdownTable(
+        ["name"],
+        eligible.map((row) => [row.name])
+      )
+    );
+  }
+  const excluded = blockedSentence(blocked);
+  if (excluded) {
+    parts.push(excluded);
+  }
+  return parts.join("\n\n");
+}
+
+function formatDrivers(rows, now) {
+  const today = chicagoYmd(now instanceof Date ? now : new Date());
+  const { eligible, blocked } = splitByEligibility(rows, today);
+  const noun = eligible.length === 1 ? "driver" : "drivers";
+  const parts = [`${eligible.length} valid ${noun}.`];
+  if (eligible.length > 0) {
+    parts.push(
+      markdownTable(
+        ["name"],
+        eligible.map((row) => [row.name])
+      )
+    );
+  }
+  const excluded = blockedSentence(blocked);
+  if (excluded) {
+    parts.push(excluded);
+  }
+  return parts.join("\n\n");
+}
+
+async function handlePending(user, now) {
   if (effectiveRole(user) === "maintenance") {
     return MAINTENANCE_PENDING_REPLY;
   }
   const outcome = await runAllowedTool(user, "list_reservations", {
     status: "pending",
-    limit: 8,
+    limit: 50,
   });
   if (!outcome.allowed) {
     return null;
@@ -295,7 +373,8 @@ async function handlePending(user) {
   if (outcome.error) {
     return outcome.error;
   }
-  return formatReservations(outcome.data);
+  const rows = Array.isArray(outcome.data) ? outcome.data : [];
+  return formatReservations(rows, now, rows.length >= 50);
 }
 
 async function handleAvailableVehicles(user) {
@@ -310,17 +389,26 @@ async function handleAvailableVehicles(user) {
 }
 
 async function handleInRepairVehicles(user) {
-  const outcome = await runAllowedTool(user, "list_vehicles", { status: "in_repair" });
-  if (!outcome.allowed) {
+  const repair = await runAllowedTool(user, "list_vehicles", { status: "in_repair" });
+  if (!repair.allowed) {
     return null;
   }
-  if (outcome.error) {
-    return outcome.error;
+  if (repair.error) {
+    return repair.error;
   }
-  return formatVehicles(outcome.data, "in repair");
+  const repairText = formatVehicles(repair.data, "in repair");
+  const out = await runAllowedTool(user, "list_vehicles", { status: "out_of_service" });
+  if (!out.allowed || out.error) {
+    return repairText;
+  }
+  const outList = Array.isArray(out.data) ? out.data : [];
+  if (outList.length === 0) {
+    return repairText;
+  }
+  return `${repairText}\n\nAlso not bookable:\n\n${formatVehicles(outList, "out of service")}`;
 }
 
-async function handleDrivers(user) {
+async function handleDrivers(user, now) {
   const outcome = await runAllowedTool(user, "list_drivers", {});
   if (!outcome.allowed) {
     return null;
@@ -328,7 +416,7 @@ async function handleDrivers(user) {
   if (outcome.error) {
     return outcome.error;
   }
-  return formatDrivers(outcome.data);
+  return formatDrivers(outcome.data, now);
 }
 
 async function handleDestinations(user) {
@@ -342,7 +430,31 @@ async function handleDestinations(user) {
   return formatDestinations(outcome.data);
 }
 
-async function handleVanDrivers(user) {
+function canonicalCategory(raw) {
+  const value = String(raw ?? "")
+    .trim()
+    .toLowerCase()
+    .replace(/s$/, "");
+  if (value === "golf cart") {
+    return "Golf Cart";
+  }
+  if (value === "van" || value === "car" || value === "truck") {
+    return value.charAt(0).toUpperCase() + value.slice(1);
+  }
+  return null;
+}
+
+function parseDriveCategory(text) {
+  const match = text.match(
+    /\b(?:who can drive|who is eligible to drive|which drivers can drive|which drivers are approved (?:for|to drive)|who is approved to drive)\b[\s\S]{0,40}\b(golf carts?|vans?|cars?|trucks?)\b/i
+  );
+  if (!match) {
+    return null;
+  }
+  return canonicalCategory(match[1]);
+}
+
+async function handleCategoryDrivers(user, category, now) {
   const outcome = await runAllowedTool(user, "list_drivers", {});
   if (!outcome.allowed) {
     return null;
@@ -350,7 +462,11 @@ async function handleVanDrivers(user) {
   if (outcome.error) {
     return outcome.error;
   }
-  return formatVanDrivers(outcome.data);
+  return formatCategoryDrivers(outcome.data, category, now);
+}
+
+async function handleVanDrivers(user, now) {
+  return handleCategoryDrivers(user, "Van", now);
 }
 
 async function handleFreeTomorrowMorning(user, now) {
@@ -421,16 +537,32 @@ async function handleWhyBlocked(user, text, now) {
   if (!window) {
     return null;
   }
+  const category = parseCategoryFromWhy(text);
+  const availArgs = { ...window };
+  if (category) {
+    availArgs.category = category;
+  }
+  const availability = await runAllowedTool(user, "check_vehicle_availability", availArgs);
+  if (!availability.allowed) {
+    return null;
+  }
+  if (availability.error) {
+    return availability.error;
+  }
+  const free = Array.isArray(availability.data) ? availability.data : [];
+  if (free.length > 0) {
+    const subject = category ? `One ${category}` : "One vehicle";
+    return `${formatAvailability(free)}\n\nThose can be booked. ${subject} in repair or out of service does not block the others.`;
+  }
+
   const tool = findTool("explain_vehicle_block");
   if (!tool || !isToolAllowed(tool, user)) {
     return null;
   }
-  const args = { ...window };
-  const category = parseCategoryFromWhy(text);
-  if (category) {
-    args.category = category;
+  if (!category) {
+    return "Nothing is free in that window. Vehicles in repair or out of service cannot be booked, and a pending or approved trip can block the rest.";
   }
-  const result = await tool.handler(user, args);
+  const result = await tool.handler(user, { ...window, category });
   if (result.status !== 200) {
     const message =
       typeof result.body?.message === "string"
@@ -464,6 +596,14 @@ export async function localReply({ user, messages, now }) {
       return reply;
     }
     return null;
+  }
+
+  const category = parseDriveCategory(text);
+  if (category) {
+    const reply = await handleCategoryDrivers(user, category, now);
+    if (typeof reply === "string") {
+      return reply;
+    }
   }
 
   return handleWhyBlocked(user, text, now);

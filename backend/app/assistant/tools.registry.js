@@ -540,7 +540,7 @@ export const TOOLS = [
   {
     name: "list_reservations",
     description:
-      "List reservations this caller can already open, newest start first. A requestor sees only their own rows, an area admin sees their area, and a system admin sees every area. Use this for existing trips, pending or upcoming trips, and who booked. Filter with status when they name one.",
+      "List reservations this caller can already open, newest start first. A requestor sees only their own rows, an area admin sees their area, and a system admin sees every area. Use this for existing trips, pending or upcoming trips, and who booked. Filter with status when they name one. Denied and cancelled rows are not upcoming. A pending row whose end is already past is still pending; say the trip time has passed.",
     parameters: objectSchema({
       status: {
         type: "string",
@@ -575,7 +575,7 @@ export const TOOLS = [
   {
     name: "check_vehicle_availability",
     description:
-      "List vehicles free to book in a specific window. Omits vehicles that are in repair, out of service, or have a pending or approved reservation overlapping the window. Ask for the window when it is missing. Do not use this for a fleet count or a color, plate, or VIN question. This is the only vehicle list a requestor may see.",
+      "List vehicles free to book in a specific window. Omits vehicles that are in repair, out of service, or have a pending or approved reservation overlapping the window. A checked_out vehicle can still be free in that window. Denied and cancelled reservations do not block it. One blocked vehicle does not mean the whole category is unavailable. If passengers is set, a vehicle with fewer seats is not a match. Ask for the window when it is missing. Do not use this for a fleet count or a color, plate, or VIN question. This is the only vehicle list a requestor may see.",
     parameters: objectSchema(
       {
         start: dateTimeProperty("Window start, inclusive."),
@@ -599,7 +599,7 @@ export const TOOLS = [
   {
     name: "explain_vehicle_block",
     description:
-      "Explain why a vehicle or category is not free in a window. Returns repair or out-of-service status or the single overlapping pending or approved reservation. Does not list the fleet.",
+      "Explain why one vehicle, or a category with nothing free, is not free in a window. Returns repair or out-of-service status or the single overlapping pending or approved reservation. A status result is about that one vehicle. Check availability before saying every vehicle of the category is blocked. Does not list the fleet.",
     parameters: objectSchema(
       {
         start: dateTimeProperty("Window start, inclusive."),
@@ -619,7 +619,7 @@ export const TOOLS = [
   {
     name: "list_vehicles",
     description:
-      "List the whole fleet for an administrator or maintenance user, with the same fields as the vehicle screen: status, color, make, model, year, VIN, plate, purchase date, capacity, and area. Status available is the Available label in the vehicle menu. Use this for how many vehicles are available and for color or catalog questions. Do not ask for a trip time. VINs are included because this role can see them.",
+      "List the whole fleet for an administrator or maintenance user, with the same fields as the vehicle screen: status, color, make, model, year, VIN, plate, purchase date, capacity, and area. Status available is the Available label in the vehicle menu. checked_out is out right now. in_repair and out_of_service are not bookable; do not call them available, and mention out of service separately from in repair. Use this for how many vehicles are available and for color or catalog questions. Do not ask for a trip time. VINs are included because this role can see them.",
     parameters: objectSchema({
       category: {
         type: "string",
@@ -651,7 +651,7 @@ export const TOOLS = [
   {
     name: "list_drivers",
     description:
-      "List drivers the caller may see on the driver screen, including license, insurance, approval dates, and approvedCategories. Use approvedCategories to answer who can drive a category. Do not name a driver who is not in the result. Administrators see every driver and status. Requestors and maintenance see valid drivers only.",
+      "List drivers the caller may see on the driver screen, including license, insurance, approval dates, status, and approvedCategories. A driver is eligible for a category only when approvedCategories includes it, status is valid, and driverLicenseExpDate is today or later. Status expired means not eligible: say they are expired instead of listing them as able to drive. A license date before today means the license is expired. Do not name a driver who is not in the result. Administrators see every driver and status. Requestors and maintenance see valid drivers only.",
     parameters: emptyParameters,
     allowedRoles: ["requestor", "area_admin", "maintenance", "system_admin"],
     handler: listDrivers,

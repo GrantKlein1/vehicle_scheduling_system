@@ -78,8 +78,21 @@ export async function planTrip(req, res) {
     const vehicleId = body.vehicleId;
     if (vehicleId == null || vehicleId === "") {
       const responseBody = { vehicles, draft: null };
+      let blockedBySeats = false;
+      if (vehicles.length === 0 && passengers.value > 1) {
+        const anySize = await availabilityTool.handler(req.user, {
+          start: body.start,
+          end: body.end,
+          category: category.value,
+        });
+        blockedBySeats =
+          anySize.status === 200 &&
+          Array.isArray(anySize.body) &&
+          anySize.body.length > 0;
+      }
       if (
         vehicles.length === 0 &&
+        !blockedBySeats &&
         explainTool &&
         isToolAllowed(explainTool, req.user)
       ) {

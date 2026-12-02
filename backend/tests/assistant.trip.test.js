@@ -165,4 +165,33 @@ describe("Feature 9 — trip form", () => {
       status: "in_repair",
     });
   });
+
+  it("Does not blame a repair when the real gap is seats", async () => {
+    const { token } = await signIn("requestor");
+    await createVehicle({
+      status: "in_repair",
+      passengerCapacity: 12,
+      make: "Ford",
+      model: "Transit",
+    });
+    await createVehicle({
+      status: "available",
+      passengerCapacity: 2,
+      year: 2021,
+      make: "Honda",
+      model: "Odyssey",
+      vin: "1HGCR2F83HA654321",
+      licensePlateNumber: "SEAT2",
+    });
+
+    const res = await postTrip(token, {
+      ...WINDOW,
+      destinationName: "Memorial Road",
+      category: "Van",
+      passengers: 8,
+    });
+    expect(res.status).toBe(200);
+    expect(res.body.vehicles).toEqual([]);
+    expect(res.body.block).toBeUndefined();
+  });
 });

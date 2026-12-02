@@ -60,6 +60,7 @@ async function reservationBrief(user) {
   const upcomingRows = await db.reservation.findAll({
     where: {
       ...scope,
+      status: { [Op.in]: ["pending", "approved"] },
       start: {
         [Op.gte]: now,
         [Op.lt]: windowEnd,

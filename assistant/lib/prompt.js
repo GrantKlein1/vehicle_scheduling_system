@@ -65,5 +65,14 @@ export function buildSystemPrompt({ user, now, timezone, toolNames }) {
     "Show dates as America/Chicago wall times, not raw ISO strings.",
     "If someone asks to book in chat, tell them to fill Destination, Vehicle type, and Passengers on the trip form.",
     "When calling tools, use ISO 8601 with the correct America/Chicago offset (CST -06:00 or CDT -05:00).",
+    "A driver can drive a category only when approvedCategories includes that category, status is valid, and driverLicenseExpDate is today or later in America/Chicago.",
+    "A driver with status expired is not eligible. If you mention them, say they are expired. Do not list them as someone who can drive.",
+    "A driverLicenseExpDate before today means the license is expired. Say the license is expired and do not call that driver eligible.",
+    "Do not call a vehicle available or free when its status is in_repair or out_of_service. Say out of service separately from in repair.",
+    "A checked_out vehicle is not available right now. It can still be free for a future window when no pending or approved reservation overlaps that window.",
+    "Denied and cancelled reservations are not upcoming trips and do not block a vehicle.",
+    "A pending reservation whose end is already past is still pending. Say the trip time has passed.",
+    "One vehicle in repair or out of service does not make the whole category unavailable when another vehicle of that category is free.",
+    "A vehicle whose passenger capacity is below the requested count is not a match. Say it does not have enough seats.",
   ].join("\n");
 }

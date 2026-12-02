@@ -5,8 +5,8 @@
 **Status:** Ready
 **Created:** 2026-11-18
 **Input:** Signed-in users ask about reservations and fleet data their role already allows, and can confirm a reservation the assistant drafts for them.
-**Depends on:** [Feature 1 — User Authentication & Session Management](feature-1-user-auth.md), [Feature 2 — Vehicle Management](feature-2-vehicle-management.md), [Feature 3 — Driver Management](feature-3-driver-management.md), [Feature 4 — Destination Management](feature-4-destination-management.md), [Feature 5 — Area Management](feature-5-area-management.md), [Feature 6 — Reservation Management](feature-6-reservation-management.md), [Feature 7 — Email Management](feature-7-email-management.md)
-**Related:** [ADR-0001](../docs/adr/0001-system-and-area-admins.md), [features/reference/api.md](reference/api.md), [features/reference/behavior.md](reference/behavior.md), [Feature 6](feature-6-reservation-management.md), [Feature 7](feature-7-email-management.md), [Feature 8](feature-8-admin-page.md)
+**Depends on:** [Feature 1 — User Authentication & Session Management](feature-1-user-auth.md), [Feature 2 — Vehicle Management](feature-2-vehicle-management.md), [Feature 3 — Driver Management](feature-3-driver-management.md), [Feature 4 — Destination Management](feature-4-destination-management.md), [Feature 5 — Area Management](feature-5-area-management.md), [Feature 6 — Reservation Management](feature-6-reservation-management.md)
+**Related:** [ADR-0001](../docs/adr/0001-system-and-area-admins.md), [features/reference/api.md](reference/api.md), [features/reference/behavior.md](reference/behavior.md), [Feature 6](feature-6-reservation-management.md)
 
 The browser talks only to the EC2 Express API. That API forwards a signed, role-scoped request to a separate Vercel service in `assistant/`. The model may read data and draft a reservation. It cannot create, approve, deny, or cancel one. Creation stays on Feature 6 `POST /reservations` after the user clicks **Confirm**.
 
@@ -26,7 +26,7 @@ Roles are `requestor`, `area_admin` (one area via `users.areaId`; `req.user.area
 **Acceptance scenarios:** see ### US-9.1 under Acceptance Criteria
 
 ### US-9.2: Ask about reservations in my admin scope
-**As an** area admin or system admin  
+**As a** area admin or system admin  
 **I want to** ask the assistant about reservations in my scope  
 **So that** an area admin sees one area and a system admin sees the whole fleet
 

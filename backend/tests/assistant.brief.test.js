@@ -126,6 +126,35 @@ describe("Feature 9 — Assistant desk brief", () => {
     expect(res.body.repair).toBeUndefined();
   });
 
+  it("upcoming desk trips omit denied and cancelled reservations", async () => {
+    const vehicle = await createVehicle();
+    const { user: jane, token } = await signIn("requestor");
+    const approved = await createReservation(jane, vehicle, {
+      status: "approved",
+      destinationName: "Still On",
+      start: hoursFromNow(2),
+      end: hoursFromNow(4),
+    });
+    await createReservation(jane, vehicle, {
+      status: "denied",
+      destinationName: "Turned Down",
+      start: hoursFromNow(3),
+      end: hoursFromNow(5),
+    });
+    await createReservation(jane, vehicle, {
+      status: "cancelled",
+      destinationName: "Called Off",
+      start: hoursFromNow(1),
+      end: hoursFromNow(2),
+    });
+
+    const res = await postBrief(token);
+    expect(res.status).toBe(200);
+    expect(res.body.upcoming.map((row) => row.id)).toEqual([approved.id]);
+    expect(res.body.upcoming.some((row) => row.destinationName === "Turned Down")).toBe(false);
+    expect(res.body.upcoming.some((row) => row.destinationName === "Called Off")).toBe(false);
+  });
+
   it("area admin sees only reservations in their area", async () => {
     const athletics = await createArea("Athletics");
     await createArea("Support Central");

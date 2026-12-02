@@ -346,6 +346,213 @@ describe("Feature 9 — AI Assistant", () => {
       expect(res.body.reply).toMatch(/Edmond High School|2020 Ford Transit/i);
       expect(spy).not.toHaveBeenCalled();
     });
+
+    it("Who can drive a van leaves out expired drivers and says so", async () => {
+      enableAssistant();
+      const { spy } = mockFetch({ reply: "unused", draft: null });
+      const { token } = await signIn("system_admin");
+      const stamp = `${Date.now()}-${Math.floor(Math.random() * 10000)}`;
+      const eligibleName = `Pat Eligible${stamp}`;
+      const expiredName = `Old Expired${stamp}`;
+      const licenseName = `Lic Past${stamp}`;
+      await db.driver.create({
+        firstName: "Pat",
+        lastName: `Eligible${stamp}`,
+        driverLicenseNumber: `LIC-${stamp}-1`,
+        driverLicenseExpDate: "2030-01-01",
+        insuranceProvider: "Campus Mutual",
+        insuranceNumber: `POL-${stamp}-1`,
+        approvedDate: "2026-06-01",
+        approvedCategories: "Van,Car",
+        status: "valid",
+      });
+      await db.driver.create({
+        firstName: "Old",
+        lastName: `Expired${stamp}`,
+        driverLicenseNumber: `LIC-${stamp}-2`,
+        driverLicenseExpDate: "2030-01-01",
+        insuranceProvider: "Campus Mutual",
+        insuranceNumber: `POL-${stamp}-2`,
+        approvedDate: "2020-01-01",
+        approvedCategories: "Van",
+        status: "expired",
+      });
+      await db.driver.create({
+        firstName: "Lic",
+        lastName: `Past${stamp}`,
+        driverLicenseNumber: `LIC-${stamp}-3`,
+        driverLicenseExpDate: "2026-01-01",
+        insuranceProvider: "Campus Mutual",
+        insuranceNumber: `POL-${stamp}-3`,
+        approvedDate: "2026-06-01",
+        approvedCategories: "Van",
+        status: "valid",
+      });
+      await db.driver.create({
+        firstName: "Car",
+        lastName: `Only${stamp}`,
+        driverLicenseNumber: `LIC-${stamp}-4`,
+        driverLicenseExpDate: "2030-01-01",
+        insuranceProvider: "Campus Mutual",
+        insuranceNumber: `POL-${stamp}-4`,
+        approvedDate: "2026-06-01",
+        approvedCategories: "Car",
+        status: "valid",
+      });
+
+      const res = await postChat(token, [{ role: "user", content: "Who can drive a van?" }]);
+      expect(res.status).toBe(200);
+      expect(spy).not.toHaveBeenCalled();
+      const reply = res.body.reply;
+      const [eligiblePart, blockedPart = ""] = reply.split("Not eligible:");
+      expect(eligiblePart).toContain(eligibleName);
+      expect(eligiblePart).not.toContain(expiredName);
+      expect(eligiblePart).not.toContain(licenseName);
+      expect(eligiblePart).not.toContain(`Car Only${stamp}`);
+      expect(blockedPart).toContain(`${expiredName} (expired)`);
+      expect(blockedPart).toContain(`${licenseName} (license expired)`);
+      expect(blockedPart).not.toContain(`Car Only${stamp}`);
+
+      const truck = await postChat(token, [
+        { role: "user", content: "Which drivers can drive a truck?" },
+      ]);
+      expect(truck.status).toBe(200);
+      expect(spy).not.toHaveBeenCalled();
+      expect(truck.body.reply).not.toContain(eligibleName);
+    });
+
+    it("A past pending trip is not listed as still ahead", async () => {
+      enableAssistant();
+      mockFetch({ reply: "unused", draft: null });
+      const { token, user } = await signIn("requestor");
+      const vehicle = await db.vehicle.create({
+        category: "Van",
+        make: "Ford",
+        model: "Transit",
+        year: 2020,
+        vin: `1HGCR2F83HA${Math.floor(100000 + Math.random() * 900000)}`,
+        purchasedDate: "2022-01-01",
+        color: "White",
+        passengerCapacity: 8,
+        licensePlateNumber: "OKPAST",
+        licensePlateExpirationMonth: 6,
+        areaAssigned: "Athletics",
+        status: "available",
+      });
+      await db.reservation.create({
+        requestorId: user.id,
+        vehicleId: vehicle.id,
+        vehicleName: "2020 Ford Transit",
+        destinationName: "Old Hall",
+        start: new Date("2020-01-01T15:00:00.000Z"),
+        end: new Date("2020-01-01T18:00:00.000Z"),
+        areaName: "Athletics",
+        status: "pending",
+        passengers: 1,
+      });
+      await db.reservation.create({
+        requestorId: user.id,
+        vehicleId: vehicle.id,
+        vehicleName: "2020 Ford Transit",
+        destinationName: "Future Hall",
+        start: new Date("2027-06-01T15:00:00.000Z"),
+        end: new Date("2027-06-01T18:00:00.000Z"),
+        areaName: "Athletics",
+        status: "pending",
+        passengers: 1,
+      });
+
+      const res = await postChat(token, [{ role: "user", content: "What's still pending?" }]);
+      expect(res.status).toBe(200);
+      const [ahead, passed = ""] = res.body.reply.split("Still pending, but the trip time has passed:");
+      expect(ahead).toContain("Future Hall");
+      expect(ahead).not.toContain("Old Hall");
+      expect(passed).toContain("Old Hall");
+    });
+
+    it("One van in repair does not hide a free van", async () => {
+      enableAssistant();
+      const { spy } = mockFetch({ reply: "unused", draft: null });
+      const { token } = await signIn("requestor");
+      await db.vehicle.create({
+        category: "Van",
+        make: "Dodge",
+        model: "Caravan",
+        year: 2017,
+        vin: "1HGCR2F83HA111111",
+        purchasedDate: "2022-01-01",
+        color: "White",
+        passengerCapacity: 8,
+        licensePlateNumber: "REPAIR1",
+        licensePlateExpirationMonth: 6,
+        areaAssigned: "Athletics",
+        status: "in_repair",
+      });
+      await db.vehicle.create({
+        category: "Van",
+        make: "Honda",
+        model: "Odyssey",
+        year: 2021,
+        vin: "1HGCR2F83HA222222",
+        purchasedDate: "2022-01-01",
+        color: "Blue",
+        passengerCapacity: 7,
+        licensePlateNumber: "FREE111",
+        licensePlateExpirationMonth: 6,
+        areaAssigned: "Athletics",
+        status: "available",
+      });
+
+      const res = await postChat(token, [
+        { role: "user", content: "Why isn't a van free tomorrow from 8am to noon?" },
+      ]);
+      expect(res.status).toBe(200);
+      expect(spy).not.toHaveBeenCalled();
+      expect(res.body.reply).toContain("2021 Honda Odyssey");
+      expect(res.body.reply).not.toContain("2017 Dodge Caravan");
+    });
+
+    it("Out of service vehicles are named apart from vehicles in repair", async () => {
+      enableAssistant();
+      mockFetch({ reply: "unused", draft: null });
+      const { token } = await signIn("maintenance");
+      await db.vehicle.create({
+        category: "Van",
+        make: "Ford",
+        model: "Transit",
+        year: 2018,
+        vin: "1HGCR2F83HA333333",
+        purchasedDate: "2022-01-01",
+        color: "White",
+        passengerCapacity: 8,
+        licensePlateNumber: "REPAIR2",
+        licensePlateExpirationMonth: 6,
+        areaAssigned: "Athletics",
+        status: "in_repair",
+      });
+      await db.vehicle.create({
+        category: "Van",
+        make: "Toyota",
+        model: "Sienna",
+        year: 2016,
+        vin: "1HGCR2F83HA444444",
+        purchasedDate: "2022-01-01",
+        color: "Gray",
+        passengerCapacity: 7,
+        licensePlateNumber: "DOWN111",
+        licensePlateExpirationMonth: 6,
+        areaAssigned: "Athletics",
+        status: "out_of_service",
+      });
+
+      const res = await postChat(token, [{ role: "user", content: "Which vehicles are in repair?" }]);
+      expect(res.status).toBe(200);
+      const [repairPart, also = ""] = res.body.reply.split("Also not bookable:");
+      expect(repairPart).toContain("2018 Ford Transit");
+      expect(repairPart).not.toContain("2016 Toyota Sienna");
+      expect(also).toContain("2016 Toyota Sienna");
+      expect(also.toLowerCase()).toContain("out of service");
+    });
   });
 
   describe("US-9.7 extra cases", () => {
