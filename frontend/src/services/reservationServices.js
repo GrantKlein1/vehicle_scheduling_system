@@ -32,3 +32,7 @@ export function updateReservationVehicles(id, payload) {
   return apiClient.put(`reservations/${id}/vehicles`, payload);
 }
 
+export function createServiceRequest(id, payload) {
+  return apiClient.post(`reservations/${id}/service-requests`, payload);
+}
+

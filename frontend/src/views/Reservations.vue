@@ -10,6 +10,7 @@ import {
   denyReservation,
   cancelReservation,
   updateReservationVehicles,
+  createServiceRequest,
 } from "../services/reservationServices.js";
 import { listDestinations } from "../services/destinationServices.js";
 import { listDrivers } from "../services/driverServices.js";
@@ -93,6 +94,48 @@ function vehicleIdsFromReservation(reservation) {
     return reservation.vehicles.map((vehicle) => vehicle.id);
   }
   return reservation.vehicleId ? [reservation.vehicleId] : [];
+}
+
+const COMMON_SERVICE_REQUESTS = [
+  "Check engine light on",
+  "Oil change needed",
+  "Low tire pressure",
+  "Flat tire",
+  "Brake noise or vibration",
+  "Strange noise while driving",
+  "Fluid leak",
+  "Battery or charging issue",
+  "Windshield or wiper problem",
+  "Air conditioning not working",
+  "Headlight or taillight out",
+  "Vehicle will not start",
+];
+
+function vehiclesOnReservation(reservation) {
+  if (!reservation) {
+    return [];
+  }
+  if (Array.isArray(reservation.vehicles) && reservation.vehicles.length > 0) {
+    return reservation.vehicles.map((vehicle) => ({
+      id: vehicle.id,
+      name: vehicle.name || vehicle.vehicleName || `Vehicle ${vehicle.id}`,
+    }));
+  }
+  if (reservation.vehicleId) {
+    return [{
+      id: reservation.vehicleId,
+      name: reservation.vehicleName || `Vehicle ${reservation.vehicleId}`,
+    }];
+  }
+  return [];
+}
+
+function canRequestService(reservation) {
+  if (currentUser.value?.role !== "requestor" || !reservation) {
+    return false;
+  }
+  const status = reservation.status?.toLowerCase();
+  return status === "approved" || status === "completed";
 }
 
 const loading = ref(false);
@@ -452,6 +495,80 @@ async function saveVehicles() {
   }
 }
 
+const isServiceRequestDialogOpen = ref(false);
+const serviceRequestTarget = ref(null);
+const savingServiceRequest = ref(false);
+const serviceRequestForm = ref({
+  vehicleId: null,
+  request: "",
+  details: "",
+});
+const serviceRequestErrors = ref({
+  vehicleId: "",
+  request: "",
+});
+
+const serviceRequestVehicles = computed(() => vehiclesOnReservation(serviceRequestTarget.value));
+
+function openServiceRequestDialog(reservation) {
+  const target = reservation || selectedReservation.value;
+  if (!canRequestService(target)) {
+    return;
+  }
+  const vehicles = vehiclesOnReservation(target);
+  serviceRequestTarget.value = target;
+  serviceRequestForm.value = {
+    vehicleId: vehicles.length === 1 ? vehicles[0].id : null,
+    request: "",
+    details: "",
+  };
+  serviceRequestErrors.value = { vehicleId: "", request: "" };
+  selectedReservationId.value = target.id;
+  isServiceRequestDialogOpen.value = true;
+}
+
+function serviceRequestText() {
+  const value = serviceRequestForm.value.request;
+  if (typeof value === "string") {
+    return value.trim();
+  }
+  return "";
+}
+
+function validateServiceRequest() {
+  const errors = { vehicleId: "", request: "" };
+  const vehicleIds = new Set(serviceRequestVehicles.value.map((vehicle) => vehicle.id));
+  if (!vehicleIds.has(serviceRequestForm.value.vehicleId)) {
+    errors.vehicleId = "Choose a vehicle on this reservation.";
+  }
+  if (!serviceRequestText()) {
+    errors.request = "Choose a common request or enter your own.";
+  }
+  serviceRequestErrors.value = errors;
+  return !errors.vehicleId && !errors.request;
+}
+
+async function submitServiceRequest() {
+  if (!serviceRequestTarget.value || !validateServiceRequest()) {
+    return;
+  }
+  savingServiceRequest.value = true;
+  try {
+    const details = String(serviceRequestForm.value.details || "").trim();
+    await createServiceRequest(serviceRequestTarget.value.id, {
+      vehicleId: serviceRequestForm.value.vehicleId,
+      request: serviceRequestText(),
+      details,
+    });
+    isServiceRequestDialogOpen.value = false;
+    showSnackbar("Service request submitted.");
+  } catch (err) {
+    showSnackbar(err.response?.data?.message || "Failed to submit service request.", "error");
+  } finally {
+    savingServiceRequest.value = false;
+  }
+}
+
 async function handleCancel() {
   try {
     await cancelReservation(selectedReservation.value.id);
@@ -548,14 +665,26 @@ onMounted(async () => {
               </v-list-item-subtitle>
 
               <template #append>
-                <v-chip
-                  size="small"
-                  :color="statusColor(r.status)"
-                  variant="flat"
-                  class="text-capitalize font-weight-medium"
-                >
-                  {{ r.status }}
-                </v-chip>
+                <div class="d-flex flex-column align-end">
+                  <v-chip
+                    size="small"
+                    :color="statusColor(r.status)"
+                    variant="flat"
+                    class="text-capitalize font-weight-medium"
+                  >
+                    {{ r.status }}
+                  </v-chip>
+                  <v-btn
+                    v-if="canRequestService(r)"
+                    class="mt-2"
+                    size="small"
+                    color="primary"
+                    variant="tonal"
+                    @click.stop="openServiceRequestDialog(r)"
+                  >
+                    Request service
+                  </v-btn>
+                </div>
               </template>
             </v-list-item>
           </v-list>
@@ -620,6 +749,15 @@ onMounted(async () => {
                 @click="openCancelDialog"
               >
                 Cancel Reservation
+              </v-btn>
+              <v-btn
+                v-if="canRequestService(selectedReservation)"
+                color="primary"
+                variant="outlined"
+                prepend-icon="mdi-wrench"
+                @click="openServiceRequestDialog(selectedReservation)"
+              >
+                Request service
               </v-btn>
             </div>
           </div>
@@ -866,6 +1004,59 @@ onMounted(async () => {
         <v-card-actions class="pa-4 justify-end">
           <v-btn variant="text" @click="isDenyDialogOpen = false">Cancel</v-btn>
           <v-btn color="error" variant="flat" @click="handleDeny">Confirm Denial</v-btn>
+        </v-card-actions>
+      </v-card>
+    </v-dialog>
+
+    <!-- Dialog: Service request -->
+    <v-dialog v-model="isServiceRequestDialogOpen" max-width="560">
+      <v-card>
+        <v-card-title class="pa-4 font-weight-bold">
+          Service request
+        </v-card-title>
+        <v-card-text class="pa-4">
+          <p class="text-body-2 mb-4">
+            Report a problem with one vehicle from reservation #{{ serviceRequestTarget?.id }}.
+          </p>
+          <v-select
+            v-model="serviceRequestForm.vehicleId"
+            :items="serviceRequestVehicles"
+            item-title="name"
+            item-value="id"
+            label="Vehicle *"
+            variant="outlined"
+            class="mb-3"
+            :error-messages="serviceRequestErrors.vehicleId"
+          />
+          <v-combobox
+            v-model="serviceRequestForm.request"
+            :items="COMMON_SERVICE_REQUESTS"
+            label="Service needed *"
+            variant="outlined"
+            class="mb-3"
+            hint="Select a common request or type your own"
+            persistent-hint
+            :error-messages="serviceRequestErrors.request"
+          />
+          <v-textarea
+            v-model="serviceRequestForm.details"
+            label="Additional information"
+            variant="outlined"
+            rows="3"
+            class="mt-3"
+            placeholder="Anything else maintenance should know"
+          />
+        </v-card-text>
+        <v-card-actions class="pa-4 justify-end">
+          <v-btn variant="text" @click="isServiceRequestDialogOpen = false">Cancel</v-btn>
+          <v-btn
+            color="primary"
+            class="oc-cta font-weight-bold"
+            :loading="savingServiceRequest"
+            @click="submitServiceRequest"
+          >
+            Submit service request
+          </v-btn>
         </v-card-actions>
       </v-card>
     </v-dialog>

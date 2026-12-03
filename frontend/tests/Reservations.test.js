@@ -16,6 +16,7 @@ vi.mock("../src/services/reservationServices.js", () => ({
   denyReservation: vi.fn(),
   cancelReservation: vi.fn(),
   updateReservationVehicles: vi.fn(),
+  createServiceRequest: vi.fn(),
 }));
 
 vi.mock("../src/services/destinationServices.js", () => ({
@@ -358,6 +359,95 @@ describe("Feature 6 — Reservation Management Frontend", () => {
     expect(wrapper.vm.reservationFormErrors.passengers).toBe(
       "Only 17 people can ride in the selected vehicles."
     );
+  });
+
+  it("Requestor sees a service request button only on approved or completed reservations", async () => {
+    setCurrentUser({
+      userId: 10,
+      email: "jane@eagles.oc.edu",
+      fName: "Jane",
+      lName: "Doe",
+      role: "requestor",
+      token: "jwt-token",
+    });
+    reservationServices.listReservations.mockResolvedValue({
+      data: [
+        sampleReservations[0],
+        sampleReservations[1],
+        {
+          ...sampleReservations[1],
+          id: 3,
+          status: "completed",
+          vehicleName: "2021 Honda Odyssey",
+        },
+      ],
+    });
+
+    const wrapper = mountView();
+    await wrapper.vm.$nextTick();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+
+    const buttons = wrapper.findAll("button").filter((button) => button.text().includes("Request service"));
+    expect(buttons).toHaveLength(2);
+    expect(wrapper.vm.canRequestService(sampleReservations[0])).toBe(false);
+    expect(wrapper.vm.canRequestService(sampleReservations[1])).toBe(true);
+
+    wrapper.vm.openServiceRequestDialog(sampleReservations[0]);
+    expect(wrapper.vm.isServiceRequestDialogOpen).toBe(false);
+
+    wrapper.vm.openServiceRequestDialog(sampleReservations[1]);
+    await wrapper.vm.$nextTick();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(wrapper.vm.isServiceRequestDialogOpen).toBe(true);
+    expect(wrapper.vm.serviceRequestForm.vehicleId).toBe(2);
+    expect(document.body.textContent).toContain("Select a common request or type your own");
+    expect(document.body.textContent).toContain("Additional information");
+    expect(wrapper.vm.COMMON_SERVICE_REQUESTS).toContain("Check engine light on");
+  });
+
+  it("System admin does not see service request buttons", async () => {
+    const wrapper = mountView();
+    await wrapper.vm.$nextTick();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+
+    expect(wrapper.text()).not.toContain("Request service");
+  });
+
+  it("Requestor submits a custom service request for one vehicle", async () => {
+    setCurrentUser({
+      userId: 10,
+      email: "jane@eagles.oc.edu",
+      fName: "Jane",
+      lName: "Doe",
+      role: "requestor",
+      token: "jwt-token",
+    });
+    reservationServices.createServiceRequest.mockResolvedValue({ data: { id: 9 } });
+
+    const reservation = {
+      ...sampleReservations[1],
+      vehicles: [
+        { id: 2, name: "2023 Chevy Malibu" },
+        { id: 8, name: "2022 Ford Transit" },
+      ],
+    };
+    const wrapper = mountView();
+    await wrapper.vm.$nextTick();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+
+    wrapper.vm.openServiceRequestDialog(reservation);
+    expect(wrapper.vm.serviceRequestForm.vehicleId).toBe(null);
+    wrapper.vm.serviceRequestForm.vehicleId = 8;
+    wrapper.vm.serviceRequestForm.request = "Sliding door sticks";
+    wrapper.vm.serviceRequestForm.details = "It sticks when the van is on a hill.";
+    await wrapper.vm.submitServiceRequest();
+
+    expect(reservationServices.createServiceRequest).toHaveBeenCalledWith(2, {
+      vehicleId: 8,
+      request: "Sliding door sticks",
+      details: "It sticks when the van is on a hill.",
+    });
+    expect(wrapper.vm.isServiceRequestDialogOpen).toBe(false);
   });
 
   it("Requestor cannot change vehicles on a reservation", async () => {
