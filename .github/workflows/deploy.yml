@@ -63,6 +63,12 @@ jobs:
       PORT: ${{ secrets.PORT }}
       NODE_ENV: production
       SEQUELIZE_SYNC_ALTER: ${{ secrets.SEQUELIZE_SYNC_ALTER }}
+      # SMTP credentials for email notifications
+      SMTP_HOST: ${{ secrets.SMTP_HOST }}
+      SMTP_PORT: ${{ secrets.SMTP_PORT }}
+      SMTP_USER: ${{ secrets.SMTP_USER }}
+      SMTP_PASS: ${{ secrets.SMTP_PASS }}
+      SMTP_FROM: ${{ secrets.SMTP_FROM }}
       # The Groq key lives only on Vercel; EC2 gets the assistant URL and the request-signing secret.
       ASSISTANT_ENABLED: ${{ secrets.ASSISTANT_ENABLED }}
       ASSISTANT_URL: ${{ secrets.ASSISTANT_URL }}
