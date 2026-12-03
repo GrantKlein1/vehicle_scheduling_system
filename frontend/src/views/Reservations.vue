@@ -9,6 +9,7 @@ import {
   approveReservation,
   denyReservation,
   cancelReservation,
+  updateReservationVehicles,
 } from "../services/reservationServices.js";
 import { listDestinations } from "../services/destinationServices.js";
 import { listDrivers } from "../services/driverServices.js";
@@ -28,6 +29,71 @@ const driverOptions = computed(() =>
     .map((d) => `${d.firstName || ""} ${d.lastName || ""}`.trim())
     .filter(Boolean)
 );
+
+function seatCount(vehicle) {
+  const seats = Number(vehicle?.passengerCapacity);
+  if (!Number.isInteger(seats) || seats < 1) {
+    return null;
+  }
+  return seats;
+}
+
+function combinedSeatCount(list) {
+  if (!list.length) {
+    return null;
+  }
+  let total = 0;
+  for (const vehicle of list) {
+    const seats = seatCount(vehicle);
+    if (seats == null) {
+      return null;
+    }
+    total += seats;
+  }
+  return total;
+}
+
+function riderLimitLabel(count) {
+  if (count == null) {
+    return "";
+  }
+  return count === 1 ? "Maximum riders: 1 person" : `Maximum riders: ${count} people`;
+}
+
+function vehicleChoiceLabel(vehicle) {
+  const name = `${vehicle.year ? `${vehicle.year} ` : ""}${vehicle.make} ${vehicle.model}`.trim();
+  const category = vehicle.category ? ` (${vehicle.category})` : "";
+  const seats = seatCount(vehicle);
+  const seatLabel = seats == null ? "" : ` · ${seats} ${seats === 1 ? "seat" : "seats"}`;
+  const area = vehicle.areaAssigned ? ` · ${vehicle.areaAssigned}` : "";
+  return `${name}${category}${seatLabel}${area}`;
+}
+
+function capacityForIds(ids) {
+  const wanted = new Set(ids);
+  const chosen = vehicles.value.filter((vehicle) => wanted.has(vehicle.id));
+  if (chosen.length === 0 || chosen.length !== wanted.size) {
+    return null;
+  }
+  return combinedSeatCount(chosen);
+}
+
+const vehicleChoices = computed(() =>
+  vehicles.value.map((vehicle) => ({
+    id: vehicle.id,
+    title: vehicleChoiceLabel(vehicle),
+  }))
+);
+
+function vehicleIdsFromReservation(reservation) {
+  if (!reservation) {
+    return [];
+  }
+  if (Array.isArray(reservation.vehicles) && reservation.vehicles.length > 0) {
+    return reservation.vehicles.map((vehicle) => vehicle.id);
+  }
+  return reservation.vehicleId ? [reservation.vehicleId] : [];
+}
 
 const loading = ref(false);
 const search = ref("");
@@ -55,7 +121,11 @@ const pageTitle = computed(() =>
 const STATUS_FILTERS = ["All", "Pending", "Approved", "Denied", "Cancelled"];
 
 const filteredReservations = computed(() => {
+  const areaName = currentUser.value?.areaName;
   return reservations.value.filter((r) => {
+    if (isArea.value && r.areaName !== areaName) {
+      return false;
+    }
     if (statusFilter.value !== "All" && r.status?.toLowerCase() !== statusFilter.value.toLowerCase()) {
       return false;
     }
@@ -156,7 +226,7 @@ const isDenyDialogOpen = ref(false);
 const isCancelDialogOpen = ref(false);
 
 const reservationForm = ref({
-  vehicleId: null,
+  vehicleIds: [],
   destinationName: "",
   start: "",
   end: "",
@@ -170,14 +240,21 @@ const reservationForm = ref({
 const reservationFormErrors = ref({});
 const denialReason = ref("");
 const denialReasonError = ref("");
+const vehicleEditIds = ref([]);
+const savingVehicles = ref(false);
+
+watch(selectedReservation, (reservation) => {
+  vehicleEditIds.value = vehicleIdsFromReservation(reservation);
+});
 
 function openCreateDialog() {
+  const first = vehicles.value[0];
   reservationForm.value = {
-    vehicleId: vehicles.value[0]?.id || null,
+    vehicleIds: first?.id ? [first.id] : [],
     destinationName: "",
     start: "",
     end: "",
-    areaName: vehicles.value[0]?.areaAssigned || currentUser.value?.areaName || "",
+    areaName: first?.areaAssigned || currentUser.value?.areaName || "",
     driverName: "",
     driverEmail: "",
     passengers: 1,
@@ -188,10 +265,36 @@ function openCreateDialog() {
   isCreateDialogOpen.value = true;
 }
 
+const maximumRiders = computed(() => capacityForIds(selectedVehicleIds()));
+
+const maximumRidersLabel = computed(() => {
+  if (selectedVehicleIds().length === 0) {
+    return "Select vehicles to see how many people can ride.";
+  }
+  return riderLimitLabel(maximumRiders.value);
+});
+
+const selectedReservationCapacity = computed(() =>
+  riderLimitLabel(capacityForIds(vehicleIdsFromReservation(selectedReservation.value)))
+);
+
+function selectedVehicleIds() {
+  if (Array.isArray(reservationForm.value.vehicleIds) && reservationForm.value.vehicleIds.length > 0) {
+    return reservationForm.value.vehicleIds;
+  }
+  if (reservationForm.value.vehicleId) {
+    return [reservationForm.value.vehicleId];
+  }
+  return [];
+}
+
 function onVehicleChange() {
-  const chosen = vehicles.value.find((v) => v.id === reservationForm.value.vehicleId);
-  if (chosen && chosen.areaAssigned) {
-    reservationForm.value.areaName = chosen.areaAssigned;
+  const chosen = vehicles.value.filter((vehicle) =>
+    reservationForm.value.vehicleIds.includes(vehicle.id)
+  );
+  const areas = [...new Set(chosen.map((vehicle) => vehicle.areaAssigned).filter(Boolean))];
+  if (areas.length === 1) {
+    reservationForm.value.areaName = areas[0];
   }
 }
 
@@ -215,14 +318,20 @@ function onDriverChange(selected) {
 
 function validateCreateForm() {
   const errors = {};
-  if (!reservationForm.value.vehicleId) {
-    errors.vehicleId = "Vehicle is required.";
+  if (selectedVehicleIds().length === 0) {
+    errors.vehicleIds = "Select at least one vehicle.";
   }
   const dest = typeof reservationForm.value.destinationName === "string"
     ? reservationForm.value.destinationName.trim()
     : reservationForm.value.destinationName?.name?.trim();
   if (!dest) {
     errors.destinationName = "Destination cannot be empty.";
+  }
+  const passengerCount = parseInt(reservationForm.value.passengers, 10);
+  if (!Number.isInteger(passengerCount) || passengerCount < 1) {
+    errors.passengers = "Enter at least 1 passenger.";
+  } else if (maximumRiders.value != null && passengerCount > maximumRiders.value) {
+    errors.passengers = `Only ${maximumRiders.value} people can ride in the selected vehicles.`;
   }
   if (!reservationForm.value.start || !reservationForm.value.end) {
     errors.start = "Start and end times are required.";
@@ -244,8 +353,11 @@ async function handleCreateReservation() {
     ? reservationForm.value.destinationName.trim()
     : reservationForm.value.destinationName?.name?.trim();
 
+  const vehicleIds = selectedVehicleIds();
   const payload = {
     ...reservationForm.value,
+    vehicleIds,
+    vehicleId: vehicleIds[0] ?? null,
     destinationName: dest,
     passengers: parseInt(reservationForm.value.passengers, 10) || 1,
   };
@@ -266,6 +378,15 @@ const canApproveOrDeny = computed(() => {
   if (!selectedReservation.value || selectedReservation.value.status !== "pending") return false;
   if (isSystem.value) return true;
   if (isArea.value && selectedReservation.value.areaName === currentUser.value?.areaName) return true;
+  return false;
+});
+
+const canChangeVehicles = computed(() => {
+  const reservation = selectedReservation.value;
+  if (!reservation) return false;
+  if (reservation.status !== "pending" && reservation.status !== "approved") return false;
+  if (isSystem.value) return true;
+  if (isArea.value && reservation.areaName === currentUser.value?.areaName) return true;
   return false;
 });
 
@@ -313,6 +434,22 @@ async function handleDeny() {
 
 function openCancelDialog() {
   isCancelDialogOpen.value = true;
+}
+
+async function saveVehicles() {
+  if (!selectedReservation.value || vehicleEditIds.value.length === 0) return;
+  savingVehicles.value = true;
+  try {
+    await updateReservationVehicles(selectedReservation.value.id, {
+      vehicleIds: vehicleEditIds.value,
+    });
+    showSnackbar("Vehicles updated.");
+    await loadReservations();
+  } catch (err) {
+    showSnackbar(err.response?.data?.message || "Failed to update vehicles.", "error");
+  } finally {
+    savingVehicles.value = false;
+  }
 }
 
 async function handleCancel() {
@@ -504,6 +641,31 @@ onMounted(async () => {
             <v-col cols="12" sm="6">
               <div class="text-caption text-medium-emphasis">Vehicle</div>
               <div class="text-body-1 font-weight-medium">{{ selectedReservation.vehicleName }}</div>
+              <div v-if="canChangeVehicles" class="mt-3">
+                <v-select
+                  v-model="vehicleEditIds"
+                  :items="vehicleChoices"
+                  item-title="title"
+                  item-value="id"
+                  label="Change vehicles"
+                  multiple
+                  chips
+                  closable-chips
+                  density="compact"
+                  variant="outlined"
+                  hide-details
+                />
+                <v-btn
+                  class="mt-2"
+                  size="small"
+                  color="primary"
+                  :loading="savingVehicles"
+                  :disabled="vehicleEditIds.length === 0"
+                  @click="saveVehicles"
+                >
+                  Save vehicles
+                </v-btn>
+              </div>
             </v-col>
             <v-col cols="12" sm="6">
               <div class="text-caption text-medium-emphasis">Destination</div>
@@ -534,6 +696,9 @@ onMounted(async () => {
             <v-col cols="12" sm="6">
               <div class="text-caption text-medium-emphasis">Passengers</div>
               <div class="text-body-1 font-weight-medium">{{ selectedReservation.passengers }}</div>
+              <div v-if="selectedReservationCapacity" class="text-caption text-medium-emphasis">
+                {{ selectedReservationCapacity }}
+              </div>
             </v-col>
             <v-col cols="12">
               <div class="text-caption text-medium-emphasis">Purpose</div>
@@ -560,15 +725,19 @@ onMounted(async () => {
         </v-card-title>
         <v-card-text class="pa-4">
           <v-select
-            v-model="reservationForm.vehicleId"
-            :items="vehicles"
-            item-title="make"
+            v-model="reservationForm.vehicleIds"
+            :items="vehicleChoices"
+            item-title="title"
             item-value="id"
-            label="Vehicle *"
-            :item-props="(v) => ({ title: `${v.year || ''} ${v.make} ${v.model} (${v.category})`, subtitle: `Area: ${v.areaAssigned}` })"
+            label="Vehicles *"
+            hint="Select every vehicle this trip needs"
+            persistent-hint
+            multiple
+            chips
+            closable-chips
             variant="outlined"
             class="mb-3"
-            :error-messages="reservationFormErrors.vehicleId"
+            :error-messages="reservationFormErrors.vehicleIds"
             @update:model-value="onVehicleChange"
           />
 
@@ -621,9 +790,13 @@ onMounted(async () => {
                 v-model="reservationForm.passengers"
                 type="number"
                 min="1"
+                :max="maximumRiders || undefined"
                 label="Passengers"
                 variant="outlined"
                 class="mb-3"
+                :hint="maximumRidersLabel"
+                persistent-hint
+                :error-messages="reservationFormErrors.passengers"
               />
             </v-col>
           </v-row>

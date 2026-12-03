@@ -173,6 +173,24 @@ describe("Feature 1 — User Authentication & Session Management", () => {
       }
     });
 
+    it("Requestor MenuBar has no Email item", async () => {
+      const { wrapper } = await mountApp("/", userWithRole("requestor"));
+      const labels = wrapper.findAll("button, a").map((node) => node.text().trim());
+      expect(labels).not.toContain("Email");
+    });
+
+    it("System admin MenuBar has no Email item", async () => {
+      const { wrapper } = await mountApp("/", userWithRole("system_admin"));
+      const labels = wrapper.findAll("button, a").map((node) => node.text().trim());
+      expect(labels).not.toContain("Email");
+    });
+
+    it("Maintenance MenuBar has no Email item", async () => {
+      const { wrapper } = await mountApp("/", userWithRole("maintenance"));
+      const labels = wrapper.findAll("button, a").map((node) => node.text().trim());
+      expect(labels).not.toContain("Email");
+    });
+
     it("Maintenance MenuBar shows Sign out and Vehicle", async () => {
       const { wrapper } = await mountApp("/", userWithRole("maintenance"));
       await openAccountMenu(wrapper);
@@ -362,6 +380,50 @@ describe("Feature 6 — Reservation Management", () => {
       const { wrapper } = await mountApp("/", userWithRole("system_admin"));
 
       expect(wrapper.find(".menu-bar__nav").text()).toContain("Reservation");
+    });
+  });
+});
+
+describe("Feature 9 — AI Assistant", () => {
+  beforeEach(() => {
+    localStorage.clear();
+    sessionStorage.clear();
+    clearCurrentUser();
+    logout.mockReset();
+    logout.mockResolvedValue({ data: { message: "Signed out." } });
+  });
+
+  describe("US-9.6", () => {
+    it("History cleared on logout", async () => {
+      clearCurrentUser();
+      sessionStorage.setItem(
+        "assistantHistory",
+        JSON.stringify({
+          messages: [
+            { role: "user", content: "Which of my reservations are still pending?" },
+            { role: "assistant", content: "You have one pending reservation." },
+          ],
+          draft: null,
+        })
+      );
+      setCurrentUser(userWithRole("requestor"));
+
+      const router = await createTestRouter("/");
+      const { wrapper } = await mountWithPlugins(App, { router });
+      await flushPromises();
+
+      expect(sessionStorage.getItem("assistantHistory")).not.toBeNull();
+      expect(wrapper.find(".assistant-drawer").exists()).toBe(true);
+
+      await openAccountMenu(wrapper);
+      const button = wrapper.findAll("button").find((node) => node.text().includes("Sign out"));
+      await button.trigger("click");
+      await flushPromises();
+
+      expect(sessionStorage.getItem("assistantHistory")).toBeNull();
+      expect(wrapper.find(".assistant-drawer").exists()).toBe(false);
+      expect(wrapper.find("[aria-label='Open assistant']").exists()).toBe(false);
+      wrapper.unmount();
     });
   });
 });

@@ -142,12 +142,21 @@ async function clickDialogButton(label) {
   await flushPromises();
 }
 
+function listItemFor(name) {
+  return [...document.querySelectorAll(".driver-list-item")].find((entry) =>
+    entry.textContent.includes(name)
+  );
+}
+
 async function clickRowAction(name, action) {
-  const row = [...document.querySelectorAll("tbody tr")].find((entry) => entry.textContent.includes(name));
-  if (!row) {
+  const item = listItemFor(name);
+  if (!item) {
     throw new Error(`Missing row ${name}`);
   }
-  const button = [...row.querySelectorAll("button")].find(
+  item.click();
+  await flushPromises();
+  const detail = document.querySelector(".driver-detail");
+  const button = [...detail.querySelectorAll("button")].find(
     (node) => node.getAttribute("aria-label") === action || node.textContent.trim() === action
   );
   if (!button) {
@@ -158,7 +167,11 @@ async function clickRowAction(name, action) {
 }
 
 function rowFor(name) {
-  return [...document.querySelectorAll("tbody tr")].find((entry) => entry.textContent.includes(name));
+  const detail = document.querySelector(".driver-detail");
+  if (detail?.textContent.includes(name)) {
+    return detail;
+  }
+  return listItemFor(name);
 }
 
 async function mountDrivers() {
@@ -223,7 +236,7 @@ describe("Feature 3 — Driver Management", () => {
       await clickControl("Driver");
 
       expect(router.currentRoute.value.path).toBe("/driver");
-      expect(wrapper.find("table").exists()).toBe(true);
+      expect(pageText()).toContain("No drivers yet.");
       expect(pageText()).toContain("Add Driver");
     });
 
@@ -233,7 +246,7 @@ describe("Feature 3 — Driver Management", () => {
       await clickControl("Driver");
 
       expect(router.currentRoute.value.path).toBe("/driver");
-      expect(wrapper.find("table").exists()).toBe(true);
+      expect(pageText()).toContain("No drivers yet.");
       expect(pageText()).not.toContain("Add Driver");
     });
 
@@ -243,7 +256,7 @@ describe("Feature 3 — Driver Management", () => {
       await clickControl("Driver");
 
       expect(router.currentRoute.value.path).toBe("/driver");
-      expect(wrapper.find("table").exists()).toBe(true);
+      expect(pageText()).toContain("No drivers yet.");
       expect(pageText()).toContain("Add Driver");
     });
   });
@@ -272,7 +285,7 @@ describe("Feature 3 — Driver Management", () => {
       expect(result.data.userId).toBeUndefined();
       expect(createDriver.mock.calls[0][0].status).toBeUndefined();
       expect(createDriver.mock.calls[0][0].userId).toBeUndefined();
-      expect(rowFor("Jaxen Roden").textContent).toContain("valid");
+      expect(rowFor("Jaxen Roden").textContent).toContain("Valid");
       expect(pageText()).toContain("Driver added successfully!");
     });
 
@@ -295,7 +308,7 @@ describe("Feature 3 — Driver Management", () => {
       expect(result.data.lastName).toBe("Adams");
       expect(result.data.status).toBe("valid");
       expect(result.data.userId).toBeUndefined();
-      expect(rowFor("Amy Adams").textContent).toContain("valid");
+      expect(rowFor("Amy Adams").textContent).toContain("Valid");
       expect(pageText()).toContain("Driver added successfully!");
     });
 
@@ -318,14 +331,17 @@ describe("Feature 3 — Driver Management", () => {
 
       await mountDrivers();
 
-      const rows = [...document.querySelectorAll("tbody tr")];
-      expect(rows.length).toBe(2);
-      for (const row of rows) {
-        const labels = [...row.querySelectorAll("button")].map((node) => node.getAttribute("aria-label"));
-        expect(labels).toContain("Edit");
-        expect(labels).toContain("Delete");
-        expect(row.querySelector(".mdi-pencil")).toBeTruthy();
-        expect(row.querySelector(".mdi-delete")).toBeTruthy();
+      const items = [...document.querySelectorAll(".driver-list-item")];
+      expect(items.length).toBe(2);
+      for (const item of items) {
+        item.click();
+        await flushPromises();
+        const detail = document.querySelector(".driver-detail");
+        const labels = [...detail.querySelectorAll("button")].map((node) => node.getAttribute("aria-label"));
+        expect(labels).toContain("Edit driver");
+        expect(labels).toContain("Delete driver");
+        expect(detail.querySelector(".mdi-pencil")).toBeTruthy();
+        expect(detail.querySelector(".mdi-delete")).toBeTruthy();
       }
     });
 
@@ -336,8 +352,8 @@ describe("Feature 3 — Driver Management", () => {
       await mountDrivers();
 
       expect(rowFor("Jaxen Roden")).toBeTruthy();
-      expect(document.querySelector('[aria-label="Edit"]')).toBeNull();
-      expect(document.querySelector('[aria-label="Delete"]')).toBeNull();
+      expect(document.querySelector('[aria-label="Edit driver"]')).toBeNull();
+      expect(document.querySelector('[aria-label="Delete driver"]')).toBeNull();
     });
 
     it("Area admin row shows edit and delete", async () => {
@@ -346,12 +362,12 @@ describe("Feature 3 — Driver Management", () => {
 
       await mountDrivers();
 
-      const row = rowFor("Jaxen Roden");
-      const labels = [...row.querySelectorAll("button")].map((node) => node.getAttribute("aria-label"));
-      expect(labels).toContain("Edit");
-      expect(labels).toContain("Delete");
-      expect(row.querySelector(".mdi-pencil")).toBeTruthy();
-      expect(row.querySelector(".mdi-delete")).toBeTruthy();
+      const detail = document.querySelector(".driver-detail");
+      const labels = [...detail.querySelectorAll("button")].map((node) => node.getAttribute("aria-label"));
+      expect(labels).toContain("Edit driver");
+      expect(labels).toContain("Delete driver");
+      expect(detail.querySelector(".mdi-pencil")).toBeTruthy();
+      expect(detail.querySelector(".mdi-delete")).toBeTruthy();
     });
   });
 
@@ -367,7 +383,7 @@ describe("Feature 3 — Driver Management", () => {
       });
       const { wrapper } = await mountDrivers();
 
-      await clickRowAction("Jaxen Roden", "Edit");
+      await clickRowAction("Jaxen Roden", "Edit driver");
       const dialog = document.querySelector('[role="dialog"]');
       expect(dialog.textContent).toContain("Edit Driver");
       expect(labeled(wrapper, "Driver License Expiration Date").find("input").element.value).toBe(
@@ -380,8 +396,8 @@ describe("Feature 3 — Driver Management", () => {
 
       const result = await updateDriver.mock.results[0].value;
       expect(result.data).toEqual({ message: "Driver was updated successfully." });
-      expect(rowFor("Jaxen Roden").textContent).toContain("2031-01-15");
-      expect(rowFor("Jaxen Roden").textContent).toContain("expired");
+      expect(rowFor("Jaxen Roden").textContent).toContain("Jan 15, 2031");
+      expect(rowFor("Jaxen Roden").textContent).toContain("Expired");
     });
 
     it("Signed-in area admin updates driver details", async () => {
@@ -395,7 +411,7 @@ describe("Feature 3 — Driver Management", () => {
       });
       const { wrapper } = await mountDrivers();
 
-      await clickRowAction("Amy Adams", "Edit");
+      await clickRowAction("Amy Adams", "Edit driver");
       expect(document.querySelector('[role="dialog"]').textContent).toContain("Edit Driver");
       expect(labeled(wrapper, "Driver License Expiration Date").find("input").element.value).toBe(
         "2030-09-20"
@@ -407,8 +423,8 @@ describe("Feature 3 — Driver Management", () => {
 
       const result = await updateDriver.mock.results[0].value;
       expect(result.data).toEqual({ message: "Driver was updated successfully." });
-      expect(rowFor("Amy Adams").textContent).toContain("2031-01-15");
-      expect(rowFor("Amy Adams").textContent).toContain("expired");
+      expect(rowFor("Amy Adams").textContent).toContain("Jan 15, 2031");
+      expect(rowFor("Amy Adams").textContent).toContain("Expired");
     });
   });
 
@@ -422,7 +438,7 @@ describe("Feature 3 — Driver Management", () => {
       });
       await mountDrivers();
 
-      await clickRowAction("Jaxen Roden", "Delete");
+      await clickRowAction("Jaxen Roden", "Delete driver");
       expect(document.querySelector('[role="dialog"]').textContent).toContain("Delete this driver?");
       await clickDialogButton("Delete");
 
@@ -440,7 +456,7 @@ describe("Feature 3 — Driver Management", () => {
       });
       await mountDrivers();
 
-      await clickRowAction("Amy Adams", "Delete");
+      await clickRowAction("Amy Adams", "Delete driver");
       expect(document.querySelector('[role="dialog"]').textContent).toContain("Delete this driver?");
       await clickDialogButton("Delete");
 
@@ -454,7 +470,7 @@ describe("Feature 3 — Driver Management", () => {
       catalog = [{ ...jaxen }];
       await mountDrivers();
 
-      await clickRowAction("Jaxen Roden", "Delete");
+      await clickRowAction("Jaxen Roden", "Delete driver");
       await clickDialogButton("Cancel");
 
       expect(deleteDriver).not.toHaveBeenCalled();

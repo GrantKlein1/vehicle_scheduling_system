@@ -98,12 +98,21 @@ async function clickDialogButton(label) {
   await flushPromises();
 }
 
+function listItemFor(name) {
+  return [...document.querySelectorAll(".destination-list-item")].find((entry) =>
+    entry.textContent.includes(name)
+  );
+}
+
 async function clickRowAction(name, action) {
-  const row = [...document.querySelectorAll("tbody tr")].find((entry) => entry.textContent.includes(name));
-  if (!row) {
+  const item = listItemFor(name);
+  if (!item) {
     throw new Error(`Missing row ${name}`);
   }
-  const button = [...row.querySelectorAll("button")].find(
+  item.click();
+  await flushPromises();
+  const detail = document.querySelector(".destination-detail");
+  const button = [...detail.querySelectorAll("button")].find(
     (node) => node.getAttribute("aria-label") === action || node.textContent.trim() === action
   );
   if (!button) {
@@ -114,7 +123,11 @@ async function clickRowAction(name, action) {
 }
 
 function rowFor(name) {
-  return [...document.querySelectorAll("tbody tr")].find((entry) => entry.textContent.includes(name));
+  const detail = document.querySelector(".destination-detail");
+  if (detail?.textContent.includes(name)) {
+    return detail;
+  }
+  return listItemFor(name);
 }
 
 async function mountDestinations() {
@@ -177,10 +190,10 @@ describe("Feature 4 — Destination Management", () => {
       const { wrapper } = await mountAppAt("/destination", "requestor");
 
       expect(router.currentRoute.value.path).toBe("/destination");
-      expect(wrapper.find("table").exists()).toBe(true);
+      expect(wrapper.find(".destination-list").exists()).toBe(true);
       expect(pageText()).toContain("Add Destination");
-      expect(document.querySelector('[aria-label="Edit"]')).toBeNull();
-      expect(document.querySelector('[aria-label="Delete"]')).toBeNull();
+      expect(document.querySelector('[aria-label="Edit destination"]')).toBeNull();
+      expect(document.querySelector('[aria-label="Delete destination"]')).toBeNull();
     });
 
     it("System admin navigates to the destination page", async () => {
@@ -190,10 +203,10 @@ describe("Feature 4 — Destination Management", () => {
       await clickControl("Destination");
 
       expect(router.currentRoute.value.path).toBe("/destination");
-      expect(wrapper.find("table").exists()).toBe(true);
+      expect(wrapper.find(".destination-list").exists()).toBe(true);
       expect(pageText()).toContain("Add Destination");
-      expect(document.querySelector('tbody [aria-label="Edit"] .mdi-pencil')).toBeTruthy();
-      expect(document.querySelector('tbody [aria-label="Delete"] .mdi-delete')).toBeTruthy();
+      expect(document.querySelector('[aria-label="Edit destination"] .mdi-pencil')).toBeTruthy();
+      expect(document.querySelector('[aria-label="Delete destination"] .mdi-delete')).toBeTruthy();
     });
 
     it("Area admin navigates to the destination page", async () => {
@@ -203,10 +216,10 @@ describe("Feature 4 — Destination Management", () => {
       await clickControl("Destination");
 
       expect(router.currentRoute.value.path).toBe("/destination");
-      expect(wrapper.find("table").exists()).toBe(true);
+      expect(wrapper.find(".destination-list").exists()).toBe(true);
       expect(pageText()).toContain("Add Destination");
-      expect(document.querySelector('tbody [aria-label="Edit"] .mdi-pencil')).toBeTruthy();
-      expect(document.querySelector('tbody [aria-label="Delete"] .mdi-delete')).toBeTruthy();
+      expect(document.querySelector('[aria-label="Edit destination"] .mdi-pencil')).toBeTruthy();
+      expect(document.querySelector('[aria-label="Delete destination"] .mdi-delete')).toBeTruthy();
     });
 
     it("Maintenance user navigates to the destination page", async () => {
@@ -216,10 +229,10 @@ describe("Feature 4 — Destination Management", () => {
       await clickControl("Destination");
 
       expect(router.currentRoute.value.path).toBe("/destination");
-      expect(wrapper.find("table").exists()).toBe(true);
+      expect(wrapper.find(".destination-list").exists()).toBe(true);
       expect(pageText()).toContain("Add Destination");
-      expect(document.querySelector('tbody [aria-label="Edit"] .mdi-pencil')).toBeTruthy();
-      expect(document.querySelector('[aria-label="Delete"]')).toBeNull();
+      expect(document.querySelector('[aria-label="Edit destination"] .mdi-pencil')).toBeTruthy();
+      expect(document.querySelector('[aria-label="Delete destination"]')).toBeNull();
     });
   });
 
@@ -268,14 +281,17 @@ describe("Feature 4 — Destination Management", () => {
 
       await mountDestinations();
 
-      const rows = [...document.querySelectorAll("tbody tr")];
-      expect(rows.length).toBe(2);
-      for (const row of rows) {
-        const labels = [...row.querySelectorAll("button")].map((node) => node.getAttribute("aria-label"));
-        expect(labels).toContain("Edit");
-        expect(labels).toContain("Delete");
-        expect(row.querySelector(".mdi-pencil")).toBeTruthy();
-        expect(row.querySelector(".mdi-delete")).toBeTruthy();
+      const items = [...document.querySelectorAll(".destination-list-item")];
+      expect(items.length).toBe(2);
+      for (const item of items) {
+        item.click();
+        await flushPromises();
+        const detail = document.querySelector(".destination-detail");
+        const labels = [...detail.querySelectorAll("button")].map((node) => node.getAttribute("aria-label"));
+        expect(labels).toContain("Edit destination");
+        expect(labels).toContain("Delete destination");
+        expect(detail.querySelector(".mdi-pencil")).toBeTruthy();
+        expect(detail.querySelector(".mdi-delete")).toBeTruthy();
       }
     });
 
@@ -286,8 +302,8 @@ describe("Feature 4 — Destination Management", () => {
       await mountDestinations();
 
       expect(rowFor("Garvey Center")).toBeTruthy();
-      expect(document.querySelector('[aria-label="Edit"]')).toBeNull();
-      expect(document.querySelector('[aria-label="Delete"]')).toBeNull();
+      expect(document.querySelector('[aria-label="Edit destination"]')).toBeNull();
+      expect(document.querySelector('[aria-label="Delete destination"]')).toBeNull();
       expect(pageText()).toContain("Add Destination");
     });
 
@@ -297,12 +313,12 @@ describe("Feature 4 — Destination Management", () => {
 
       await mountDestinations();
 
-      const row = rowFor("Garvey Center");
-      const labels = [...row.querySelectorAll("button")].map((node) => node.getAttribute("aria-label"));
-      expect(labels).toContain("Edit");
-      expect(labels).not.toContain("Delete");
-      expect(row.querySelector(".mdi-pencil")).toBeTruthy();
-      expect(row.querySelector(".mdi-delete")).toBeNull();
+      const detail = document.querySelector(".destination-detail");
+      const labels = [...detail.querySelectorAll("button")].map((node) => node.getAttribute("aria-label"));
+      expect(labels).toContain("Edit destination");
+      expect(labels).not.toContain("Delete destination");
+      expect(detail.querySelector(".mdi-pencil")).toBeTruthy();
+      expect(detail.querySelector(".mdi-delete")).toBeNull();
     });
   });
 
@@ -318,7 +334,7 @@ describe("Feature 4 — Destination Management", () => {
       });
       const { wrapper } = await mountDestinations();
 
-      await clickRowAction("Garvey Center", "Edit");
+      await clickRowAction("Garvey Center", "Edit destination");
       expect(document.querySelector('[role="dialog"]').textContent).toContain("Edit Destination");
       await setLabeled(wrapper, "City", "Oklahoma City");
       await setLabeled(wrapper, "Zip", "73101");
@@ -342,7 +358,7 @@ describe("Feature 4 — Destination Management", () => {
       });
       await mountDestinations();
 
-      await clickRowAction("Chapel", "Delete");
+      await clickRowAction("Chapel", "Delete destination");
       expect(document.querySelector('[role="dialog"]').textContent).toContain("Delete this destination?");
       await clickDialogButton("Delete");
 
@@ -357,7 +373,7 @@ describe("Feature 4 — Destination Management", () => {
       catalog = [{ ...chapel }];
       await mountDestinations();
 
-      await clickRowAction("Chapel", "Delete");
+      await clickRowAction("Chapel", "Delete destination");
       expect(document.querySelector('[role="dialog"]').textContent).toContain("Delete this destination?");
       await clickDialogButton("Cancel");
 

@@ -34,7 +34,7 @@ export default (sequelize, Sequelize) => {
         },
       },
       vehicleName: {
-        type: Sequelize.STRING(100),
+        type: Sequelize.STRING(500),
         allowNull: false,
       },
       destinationName: {
