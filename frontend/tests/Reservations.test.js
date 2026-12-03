@@ -68,6 +68,7 @@ describe("Feature 6 — Reservation Management Frontend", () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    document.body.innerHTML = "";
     clearCurrentUser();
     setCurrentUser({
       userId: 1,
