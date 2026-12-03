@@ -1,9 +1,15 @@
-import { Op } from "sequelize";
 import db from "../models/index.js";
 import logger from "../config/logger.js";
-import { isSystemAdmin } from "../authorization/roles.js";
+import { isAnyAdmin, isAreaAdmin, isSystemAdmin } from "../authorization/roles.js";
 import { dispatchReservationEmail } from "../services/reservationEmail.js";
-import { validateReservationInput, vehicleDisplayName } from "../services/reservationQueries.js";
+import {
+  loadReservation,
+  presentReservation,
+  reservationScopeWhere,
+  validateReservationInput,
+  vehicleDisplayName,
+  writeReservationVehicles,
+} from "../services/reservationQueries.js";
 
 export async function createReservation(req, res) {
   try {
@@ -13,7 +19,7 @@ export async function createReservation(req, res) {
     }
 
     const {
-      vehicle,
+      vehicles,
       startDate,
       endDate,
       destinationName: finalDestination,
@@ -24,13 +30,12 @@ export async function createReservation(req, res) {
       driverEmail: storedDriverEmail,
       notes: storedNotes,
     } = validated.value;
-    const vehicleName = vehicleDisplayName(vehicle);
 
     const reservation = await db.reservation.create({
       requestorId: req.user.id,
       status: "pending",
-      vehicleId: vehicle.id,
-      vehicleName,
+      vehicleId: vehicles[0].id,
+      vehicleName: vehicles.map((vehicle) => vehicleDisplayName(vehicle)).join(", "),
       destinationName: finalDestination,
       start: startDate,
       end: endDate,
@@ -43,9 +48,16 @@ export async function createReservation(req, res) {
       denialReason: null,
     });
 
+    const written = await writeReservationVehicles(reservation, vehicles);
+    if (written.error) {
+      await reservation.destroy();
+      return res.status(written.error.status).json({ message: written.error.message });
+    }
+
     await dispatchReservationEmail({ reservation, event: "submitted", actor: req.user });
 
-    return res.status(201).json(reservation);
+    const created = await loadReservation(reservation.id);
+    return res.status(201).json(presentReservation(created));
   } catch (err) {
     logger.error(`Error creating reservation: ${err.message}`);
     return res.status(500).json({ message: err.message });
@@ -93,30 +105,28 @@ export async function getReservationOptions(req, res) {
 
 export async function listReservations(req, res) {
   try {
-    if (req.user.role === "maintenance") {
+    const whereClause = reservationScopeWhere(req.user);
+    if (!whereClause) {
       return res.status(403).json({ message: "Admin role required." });
-    }
-
-    let whereClause = {};
-    if (isSystemAdmin(req.user)) {
-      whereClause = {};
-    } else if (req.user.role === "area_admin") {
-      whereClause = req.user.areaName
-        ? { [Op.or]: [{ areaName: req.user.areaName }, { requestorId: req.user.id }] }
-        : { requestorId: req.user.id };
-    } else {
-      whereClause = { requestorId: req.user.id };
     }
 
     const reservations = await db.reservation.findAll({
       where: whereClause,
+      include: [
+        {
+          model: db.reservationVehicle,
+          as: "assignedVehicles",
+          attributes: ["id", "vehicleId", "vehicleName"],
+          separate: true,
+        },
+      ],
       order: [
         ["start", "DESC"],
         ["id", "DESC"],
       ],
     });
 
-    return res.json(reservations);
+    return res.json(reservations.map((reservation) => presentReservation(reservation)));
   } catch (err) {
     logger.error(`Error listing reservations: ${err.message}`);
     return res.status(500).json({ message: err.message });
@@ -129,25 +139,25 @@ export async function getReservation(req, res) {
       return res.status(404).json({ message: "Reservation not found." });
     }
 
-    const reservation = await db.reservation.findByPk(req.params.id);
+    const reservation = await loadReservation(req.params.id);
     if (!reservation) {
       return res.status(404).json({ message: "Reservation not found." });
     }
 
     if (isSystemAdmin(req.user)) {
-      return res.json(reservation);
+      return res.json(presentReservation(reservation));
     }
 
     if (req.user.role === "area_admin") {
       if (reservation.areaName === req.user.areaName || reservation.requestorId === req.user.id) {
-        return res.json(reservation);
+        return res.json(presentReservation(reservation));
       }
       return res.status(404).json({ message: "Reservation not found." });
     }
 
     if (req.user.role === "requestor") {
       if (reservation.requestorId === req.user.id) {
-        return res.json(reservation);
+        return res.json(presentReservation(reservation));
       }
       return res.status(404).json({ message: "Reservation not found." });
     }
@@ -267,6 +277,60 @@ export async function cancelReservation(req, res) {
     return res.json(reservation);
   } catch (err) {
     logger.error(`Error cancelling reservation: ${err.message}`);
+    return res.status(500).json({ message: err.message });
+  }
+}
+
+export async function changeReservationVehicles(req, res) {
+  try {
+    if (!isAnyAdmin(req.user)) {
+      return res.status(403).json({ message: "Admin role required." });
+    }
+
+    const reservation = await db.reservation.findByPk(req.params.id);
+    if (!reservation) {
+      return res.status(404).json({ message: "Reservation not found." });
+    }
+
+    if (isAreaAdmin(req.user) && reservation.areaName !== req.user.areaName) {
+      return res.status(403).json({ message: "Area admin access restricted." });
+    }
+
+    if (reservation.status !== "pending" && reservation.status !== "approved") {
+      return res.status(400).json({ message: "This reservation's vehicles cannot be changed." });
+    }
+
+    const validated = await validateReservationInput(
+      {
+        vehicleId: req.body?.vehicleId,
+        vehicleIds: req.body?.vehicleIds,
+        destinationName: reservation.destinationName,
+        start: reservation.start,
+        end: reservation.end,
+        areaName: reservation.areaName,
+        purpose: reservation.purpose,
+        driverName: reservation.driverName,
+        driverEmail: reservation.driverEmail,
+        passengers: reservation.passengers,
+        notes: reservation.notes,
+      },
+      { excludeReservationId: reservation.id, skipPastCheck: true }
+    );
+    if (validated.error) {
+      return res.status(validated.error.status).json({ message: validated.error.message });
+    }
+
+    const written = await writeReservationVehicles(reservation, validated.value.vehicles, {
+      replace: true,
+    });
+    if (written.error) {
+      return res.status(written.error.status).json({ message: written.error.message });
+    }
+
+    const updated = await loadReservation(reservation.id);
+    return res.json(presentReservation(updated));
+  } catch (err) {
+    logger.error(`Error changing reservation vehicles: ${err.message}`);
     return res.status(500).json({ message: err.message });
   }
 }
