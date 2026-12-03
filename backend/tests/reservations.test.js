@@ -124,7 +124,7 @@ describe("Feature 6 — Reservation Management", () => {
       const athleticsArea = await createArea("Athletics");
       const supportArea = await createArea("Support Central");
 
-      const { token: areaAdminToken } = await signIn("area_admin", {
+      const { token: areaAdminToken, user: areaAdmin } = await signIn("area_admin", {
         areaId: athleticsArea.id,
       });
       const { user: reqUser } = await signIn("requestor");
@@ -148,6 +148,17 @@ describe("Feature 6 — Reservation Management", () => {
         destinationName: "Support Trip",
         start: new Date("2026-11-03T08:00:00Z"),
         end: new Date("2026-11-03T12:00:00Z"),
+        areaName: "Support Central",
+        status: "pending",
+      });
+
+      await db.reservation.create({
+        requestorId: areaAdmin.id,
+        vehicleId: vehicle.id,
+        vehicleName: "2022 Ford Transit",
+        destinationName: "Admin Support Trip",
+        start: new Date("2026-11-04T08:00:00Z"),
+        end: new Date("2026-11-04T12:00:00Z"),
         areaName: "Support Central",
         status: "pending",
       });
@@ -652,7 +663,7 @@ describe("Feature 6 — Reservation Management", () => {
       expect(res.body.message).toBe("Reservation not found.");
     });
 
-    it("Area admin sees and can cancel own reservation for another area's vehicle, but cannot approve it", async () => {
+    it("Area admin list omits their own reservation for another area, but they can still cancel it", async () => {
       const athletics = await createArea("Athletics");
       const support = await createArea("Support Central");
       const { token: areaToken, user: areaAdmin } = await signIn("area_admin", {
@@ -673,7 +684,7 @@ describe("Feature 6 — Reservation Management", () => {
 
       const listRes = await authed(areaToken).get("/vehicleScheduling/reservations");
       expect(listRes.status).toBe(200);
-      expect(listRes.body.some((r) => r.id === createdId)).toBe(true);
+      expect(listRes.body.some((r) => r.id === createdId)).toBe(false);
 
       const getRes = await authed(areaToken).get(`/vehicleScheduling/reservations/${createdId}`);
       expect(getRes.status).toBe(200);

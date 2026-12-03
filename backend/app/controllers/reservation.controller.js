@@ -1,4 +1,3 @@
-import { Op } from "sequelize";
 import db from "../models/index.js";
 import logger from "../config/logger.js";
 import { isAnyAdmin, isAreaAdmin, isSystemAdmin } from "../authorization/roles.js";
@@ -6,6 +5,7 @@ import { dispatchReservationEmail } from "../services/reservationEmail.js";
 import {
   loadReservation,
   presentReservation,
+  reservationScopeWhere,
   validateReservationInput,
   vehicleDisplayName,
   writeReservationVehicles,
@@ -105,19 +105,9 @@ export async function getReservationOptions(req, res) {
 
 export async function listReservations(req, res) {
   try {
-    if (req.user.role === "maintenance") {
+    const whereClause = reservationScopeWhere(req.user);
+    if (!whereClause) {
       return res.status(403).json({ message: "Admin role required." });
-    }
-
-    let whereClause = {};
-    if (isSystemAdmin(req.user)) {
-      whereClause = {};
-    } else if (req.user.role === "area_admin") {
-      whereClause = req.user.areaName
-        ? { [Op.or]: [{ areaName: req.user.areaName }, { requestorId: req.user.id }] }
-        : { requestorId: req.user.id };
-    } else {
-      whereClause = { requestorId: req.user.id };
     }
 
     const reservations = await db.reservation.findAll({

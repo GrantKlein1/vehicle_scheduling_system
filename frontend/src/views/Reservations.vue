@@ -121,7 +121,11 @@ const pageTitle = computed(() =>
 const STATUS_FILTERS = ["All", "Pending", "Approved", "Denied", "Cancelled"];
 
 const filteredReservations = computed(() => {
+  const areaName = currentUser.value?.areaName;
   return reservations.value.filter((r) => {
+    if (isArea.value && r.areaName !== areaName) {
+      return false;
+    }
     if (statusFilter.value !== "All" && r.status?.toLowerCase() !== statusFilter.value.toLowerCase()) {
       return false;
     }

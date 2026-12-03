@@ -113,6 +113,26 @@ describe("Feature 6 — Reservation Management Frontend", () => {
     expect(wrapper.text()).not.toContain("+ Request Vehicle");
   });
 
+  it("Area admin list shows only reservations for their area", async () => {
+    setCurrentUser({
+      userId: 5,
+      email: "area@eagles.oc.edu",
+      fName: "Area",
+      lName: "Admin",
+      role: "area_admin",
+      areaId: 1,
+      areaName: "Athletics",
+      token: "jwt-token",
+    });
+
+    const wrapper = mountView();
+    await wrapper.vm.$nextTick();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+
+    expect(wrapper.text()).toContain("Edmond High School");
+    expect(wrapper.text()).not.toContain("Guthrie High School");
+  });
+
   it("Renders reservation items and filters by search text", async () => {
     const wrapper = mountView();
     await wrapper.vm.$nextTick();
