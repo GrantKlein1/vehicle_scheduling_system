@@ -106,6 +106,11 @@ jobs:
           echo PORT="$PORT" >> .env
           echo NODE_ENV="$NODE_ENV" >> .env
           echo SEQUELIZE_SYNC_ALTER="$SEQUELIZE_SYNC_ALTER" >> .env
+          echo SMTP_HOST="$SMTP_HOST" >> .env
+          echo SMTP_PORT="$SMTP_PORT" >> .env
+          echo SMTP_USER="$SMTP_USER" >> .env
+          echo SMTP_PASS="$SMTP_PASS" >> .env
+          echo SMTP_FROM="$SMTP_FROM" >> .env
           echo ASSISTANT_ENABLED="$ASSISTANT_ENABLED" >> .env
           echo ASSISTANT_URL="$ASSISTANT_URL" >> .env
           echo ASSISTANT_SHARED_SECRET="$ASSISTANT_SHARED_SECRET" >> .env
