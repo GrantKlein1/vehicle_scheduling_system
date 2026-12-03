@@ -67,6 +67,7 @@ describe("Feature 6 — Reservation Management Frontend", () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    document.body.innerHTML = "";
     clearCurrentUser();
     setCurrentUser({
       userId: 1,
@@ -249,6 +250,20 @@ describe("Feature 6 — Reservation Management Frontend", () => {
     expect(wrapper.vm.driverOptions).toEqual(["Sam Driver"]);
     wrapper.vm.onDriverChange("Sam Driver");
     expect(wrapper.vm.reservationForm.driverEmail).toBe("sdriver@eagles.oc.edu");
+  });
+
+  it("Renders datetime-local selectors for start and end date/time", async () => {
+    const wrapper = mountView();
+    await wrapper.vm.$nextTick();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+
+    wrapper.vm.openCreateDialog();
+    await wrapper.vm.$nextTick();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+
+    const inputs = document.body.querySelectorAll('input[type="datetime-local"]');
+    expect(inputs.length).toBe(2);
+    wrapper.unmount();
   });
 });
 
