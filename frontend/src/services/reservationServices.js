@@ -28,3 +28,7 @@ export function cancelReservation(id) {
   return apiClient.post(`reservations/${id}/cancel`);
 }
 
+export function updateReservationVehicles(id, payload) {
+  return apiClient.put(`reservations/${id}/vehicles`, payload);
+}
+
