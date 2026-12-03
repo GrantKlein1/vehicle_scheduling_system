@@ -755,9 +755,8 @@ onMounted(async () => {
             <v-col cols="12" sm="6">
               <v-text-field
                 v-model="reservationForm.start"
-                type="text"
-                label="Start Date & Time (YYYY-MM-DD HH:mm) *"
-                placeholder="2026-11-02 08:00"
+                type="datetime-local"
+                label="Start Date & Time *"
                 variant="outlined"
                 class="mb-3"
                 :error-messages="reservationFormErrors.start"
@@ -766,9 +765,9 @@ onMounted(async () => {
             <v-col cols="12" sm="6">
               <v-text-field
                 v-model="reservationForm.end"
-                type="text"
-                label="End Date & Time (YYYY-MM-DD HH:mm) *"
-                placeholder="2026-11-02 12:00"
+                type="datetime-local"
+                label="End Date & Time *"
+                :min="reservationForm.start || undefined"
                 variant="outlined"
                 class="mb-3"
                 :error-messages="reservationFormErrors.end"
