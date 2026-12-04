@@ -1,0 +1,12 @@
+Reservation ID: 2
+Requestor: Ana Vakanjac (a.vakanjac@eagles.oc.edu)
+Vehicle: 2003 Yamaha Drive2
+Destination: Dallas
+Start Time: 2026-12-09 10:00
+End Time: 2026-12-16 22:00
+Area: Athletics
+Driver: YFYJKH YTFIUKH (a.vakanjac@eagles.oc.edu)
+Purpose: None
+Passengers: 1
+Notes: None
+Status: pending
