@@ -122,6 +122,10 @@ export async function planTrip(req, res) {
       start: body.start,
       end: body.end,
       passengers: passengers.value,
+      ...(body.driverId != null && body.driverId !== "" ? { driverId: body.driverId } : {}),
+      ...(body.driverName ? { driverName: body.driverName } : {}),
+      ...(body.driverEmail ? { driverEmail: body.driverEmail } : {}),
+      ...(Array.isArray(body.driverIds) ? { driverIds: body.driverIds } : {}),
     });
     logOutcome(req, drafted.status);
     if (drafted.status !== 200) {

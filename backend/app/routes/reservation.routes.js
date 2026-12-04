@@ -9,6 +9,7 @@ import {
   denyReservation,
   cancelReservation,
   changeReservationVehicles,
+  changeReservationDrivers,
 } from "../controllers/reservation.controller.js";
 import { listReservationEmails, rejectEmailMutation } from "../controllers/email.controller.js";
 
@@ -24,6 +25,7 @@ router.put("/reservations/:id/emails/:emailId", rejectEmailMutation);
 router.delete("/reservations/:id/emails/:emailId", rejectEmailMutation);
 router.get("/reservations/:id", getReservation);
 router.put("/reservations/:id/vehicles", changeReservationVehicles);
+router.put("/reservations/:id/drivers", changeReservationDrivers);
 router.post("/reservations/:id/approve", approveReservation);
 router.post("/reservations/:id/deny", denyReservation);
 router.post("/reservations/:id/cancel", cancelReservation);

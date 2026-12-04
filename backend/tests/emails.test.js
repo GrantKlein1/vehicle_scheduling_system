@@ -152,6 +152,7 @@ describe("Feature 7 — Email Management", () => {
         destinationName: "Edmond High School",
         start: trip.start,
         end: trip.end,
+        driverName: "Sam Driver",
         recipients: ["other@eagles.oc.edu"],
       });
 
@@ -392,6 +393,7 @@ describe("Feature 7 — Email Management", () => {
         destinationName: "Edmond High School",
         start: trip.start,
         end: trip.end,
+        driverName: "Sam Driver",
       });
 
       expect(res.status).toBe(201);
@@ -414,6 +416,7 @@ describe("Feature 7 — Email Management", () => {
         destinationName: "Edmond High School",
         start: trip.start,
         end: trip.end,
+        driverName: "Sam Driver",
       });
 
       expect(res.status).toBe(201);
@@ -457,6 +460,7 @@ describe("Feature 7 — Email Management", () => {
         destinationName: "Edmond High School",
         start: trip.start,
         end: trip.end,
+        driverName: "Sam Driver",
       });
 
       const res = await authed(token).get(`/vehicleScheduling/reservations/${created.body.id}/emails`);

@@ -2,6 +2,7 @@
 import { onMounted, ref } from "vue";
 import { VEHICLE_CATEGORIES } from "../config/vehicleCatalog.js";
 import { listDestinations } from "../services/destinationServices.js";
+import { listDrivers } from "../services/driverServices.js";
 import { planTrip } from "../services/assistantServices.js";
 
 const emit = defineEmits(["draft"]);
@@ -12,13 +13,24 @@ const passengers = ref("");
 const start = ref("");
 const end = ref("");
 const destinations = ref([]);
+const drivers = ref([]);
 const vehicles = ref(null);
 const block = ref(null);
 const vehicleId = ref(null);
+const driverId = ref(null);
 const loading = ref(false);
 const catalogError = ref("");
 const errorMessage = ref("");
 const fieldErrors = ref({});
+
+const driverChoices = () =>
+  drivers.value
+    .filter((driver) => driver?.status !== "expired" && driver?.id != null)
+    .map((driver) => ({
+      id: driver.id,
+      title: `${driver.firstName || ""} ${driver.lastName || ""}`.trim(),
+    }))
+    .filter((driver) => driver.title);
 
 onMounted(async () => {
   try {
@@ -29,6 +41,12 @@ onMounted(async () => {
       .filter((name) => typeof name === "string" && name.trim() !== "");
   } catch {
     catalogError.value = "Destinations could not be loaded.";
+  }
+  try {
+    const response = await listDrivers();
+    drivers.value = Array.isArray(response?.data) ? response.data : [];
+  } catch {
+    catalogError.value = catalogError.value || "Drivers could not be loaded.";
   }
 });
 
@@ -74,6 +92,7 @@ function tripFields() {
   const destination = typeof destinationName.value === "string" ? destinationName.value.trim() : "";
   if (!destination) errors.destinationName = "Destination is required.";
   if (!category.value) errors.category = "Vehicle type is required.";
+  if (driverId.value == null) errors.driverId = "Select a driver for this vehicle.";
   if (passengers.value === "" || passengers.value == null) {
     errors.passengers = "Passengers are required.";
   } else if (!Number.isInteger(Number(passengers.value)) || Number(passengers.value) < 1) {
@@ -97,6 +116,7 @@ function payload(selectedVehicleId) {
     end: chicagoWallToIso(end.value),
   };
   if (selectedVehicleId != null) body.vehicleId = selectedVehicleId;
+  if (driverId.value != null) body.driverId = driverId.value;
   return body;
 }
 
@@ -216,6 +236,18 @@ function emptyWindowMessage() {
       hide-details="auto"
       class="mb-3"
       :error-messages="fieldErrors.category"
+    />
+    <v-select
+      v-model="driverId"
+      :items="driverChoices()"
+      item-title="title"
+      item-value="id"
+      label="Driver"
+      variant="outlined"
+      density="comfortable"
+      hide-details="auto"
+      class="mb-3"
+      :error-messages="fieldErrors.driverId"
     />
     <v-text-field
       v-model="passengers"

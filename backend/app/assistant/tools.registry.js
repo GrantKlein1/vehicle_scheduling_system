@@ -1,6 +1,6 @@
 import { Op } from "sequelize";
 import db from "../models/index.js";
-import { isAnyAdmin, isSystemAdmin } from "../authorization/roles.js";
+import { canAccessArea, isAnyAdmin, isAreaAdmin, isSystemAdmin } from "../authorization/roles.js";
 import { refreshDriverStatuses } from "../controllers/driver.controller.js";
 import { CATEGORIES } from "../controllers/vehicle.controller.js";
 import { VEHICLE_STATUSES } from "../models/vehicle.model.js";
@@ -319,7 +319,7 @@ async function explainVehicleBlock(_user, args) {
   return ok({ reason: "none" });
 }
 
-async function listVehicles(_user, args) {
+async function listVehicles(user, args) {
   const category = parseCategory(args.category);
   if (category.error) {
     return fail(400, category.error);
@@ -344,16 +344,24 @@ async function listVehicles(_user, args) {
       ["id", "ASC"],
     ],
   });
-  return ok(vehicles.map(toFleetVehicle));
+  const visible = vehicles.filter((vehicle) => vehicleVisibleTo(user, vehicle));
+  return ok(visible.map(toFleetVehicle));
 }
 
-async function getVehicleRecord(_user, args) {
+function vehicleVisibleTo(user, vehicle) {
+  if (!isAreaAdmin(user)) {
+    return true;
+  }
+  return canAccessArea(user, vehicle.areaAssigned);
+}
+
+async function getVehicleRecord(user, args) {
   const id = integerId(args.id);
   if (id == null) {
     return fail(404, "Vehicle not found.");
   }
   const vehicle = await db.vehicle.findByPk(id);
-  if (!vehicle) {
+  if (!vehicle || !vehicleVisibleTo(user, vehicle)) {
     return fail(404, "Vehicle not found.");
   }
   const mileageLogs = await db.mileageLog.findAll({
@@ -455,7 +463,7 @@ async function listReservationEmails(user, args) {
 }
 
 async function draftReservation(_user, args) {
-  const validated = await validateReservationInput(args);
+  const validated = await validateReservationInput(args, { skipDriverMinimum: true });
   if (validated.error) {
     return fail(400, validated.error.message);
   }
@@ -479,6 +487,7 @@ async function draftReservation(_user, args) {
       passengers: value.passengers,
       driverName: value.driverName,
       driverEmail: value.driverEmail,
+      drivers: value.drivers,
       purpose: value.purpose,
       notes: value.notes,
     },
@@ -670,6 +679,12 @@ export const TOOLS = [
         },
         driverName: { type: "string", description: "Optional driver name." },
         driverEmail: { type: "string", description: "Optional driver email." },
+        driverIds: {
+          type: "array",
+          items: { type: "integer" },
+          description:
+            "Driver ids. A saved reservation needs at least as many drivers as vehicles. A draft may omit them.",
+        },
         purpose: { type: "string", description: "Optional purpose." },
         notes: { type: "string", description: "Optional notes." },
       },

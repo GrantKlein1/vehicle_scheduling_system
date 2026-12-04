@@ -1,3 +1,4 @@
+import { canAccessArea, isAreaAdmin } from "../authorization/roles.js";
 import { canonicalVehicleColor } from "../config/vehicleColors.js";
 import db from "../models/index.js";
 import { DEFAULT_VEHICLE_STATUS, VEHICLE_STATUSES } from "../models/vehicle.model.js";
@@ -299,8 +300,22 @@ function serviceJson(log) {
   };
 }
 
+const AREA_RESTRICTED = "Area admin access restricted.";
+
 function notFound(res, vehicleId) {
   return res.status(404).json({ message: `Vehicle with id=${vehicleId} not found.` });
+}
+
+function outsideCallerArea(user, areaAssigned) {
+  return isAreaAdmin(user) && !canAccessArea(user, areaAssigned);
+}
+
+function denyOutsideArea(req, res, areaAssigned) {
+  if (!outsideCallerArea(req.user, areaAssigned)) {
+    return false;
+  }
+  res.status(403).json({ message: AREA_RESTRICTED });
+  return true;
 }
 
 async function findVehicle(vehicleId) {
@@ -358,6 +373,10 @@ export async function createVehicle(req, res) {
     return res.status(400).json({ message: validated.error });
   }
 
+  if (denyOutsideArea(req, res, validated.value.areaAssigned)) {
+    return undefined;
+  }
+
   const duplicate = await rejectDuplicate(validated.value);
   if (duplicate) {
     return res.status(400).json({ message: duplicate });
@@ -375,7 +394,7 @@ export async function createVehicle(req, res) {
   }
 }
 
-export async function listVehicles(_req, res) {
+export async function listVehicles(req, res) {
   const vehicles = await db.vehicle.findAll({
     order: [
       ["make", "ASC"],
@@ -383,14 +402,18 @@ export async function listVehicles(_req, res) {
       ["id", "ASC"],
     ],
   });
+  const visible = vehicles.filter((vehicle) => !outsideCallerArea(req.user, vehicle.areaAssigned));
 
-  return res.status(200).json(vehicles.map(vehicleJson));
+  return res.status(200).json(visible.map(vehicleJson));
 }
 
 export async function getVehicle(req, res) {
   const vehicle = await findVehicle(req.params.vehicleId);
   if (!vehicle) {
     return notFound(res, req.params.vehicleId);
+  }
+  if (denyOutsideArea(req, res, vehicle.areaAssigned)) {
+    return undefined;
   }
 
   const mileageLogs = await db.mileageLog.findAll({
@@ -420,10 +443,16 @@ export async function updateVehicle(req, res) {
   if (!vehicle) {
     return notFound(res, req.params.vehicleId);
   }
+  if (denyOutsideArea(req, res, vehicle.areaAssigned)) {
+    return undefined;
+  }
 
   const validated = validateVehicle(req.body, { currentStatus: vehicle.status });
   if (validated.error) {
     return res.status(400).json({ message: validated.error });
+  }
+  if (denyOutsideArea(req, res, validated.value.areaAssigned)) {
+    return undefined;
   }
 
   const duplicate = await rejectDuplicate(validated.value, vehicle.id);
@@ -448,6 +477,9 @@ export async function deleteVehicle(req, res) {
   if (!vehicle) {
     return notFound(res, req.params.vehicleId);
   }
+  if (denyOutsideArea(req, res, vehicle.areaAssigned)) {
+    return undefined;
+  }
 
   await db.mileageLog.destroy({ where: { vehicleId: vehicle.id } });
   await db.serviceLog.destroy({ where: { vehicleId: vehicle.id } });
@@ -460,6 +492,9 @@ export async function createMileageLog(req, res) {
   const vehicle = await findVehicle(req.params.vehicleId);
   if (!vehicle) {
     return notFound(res, req.params.vehicleId);
+  }
+  if (denyOutsideArea(req, res, vehicle.areaAssigned)) {
+    return undefined;
   }
 
   const validated = validateMileage(req.body);
@@ -492,6 +527,9 @@ export async function createServiceLog(req, res) {
   if (!vehicle) {
     return notFound(res, req.params.vehicleId);
   }
+  if (denyOutsideArea(req, res, vehicle.areaAssigned)) {
+    return undefined;
+  }
 
   const validated = validateService(req.body);
   if (validated.error) {
@@ -510,6 +548,9 @@ export async function updateServiceComment(req, res) {
   const vehicle = await findVehicle(req.params.vehicleId);
   if (!vehicle) {
     return notFound(res, req.params.vehicleId);
+  }
+  if (denyOutsideArea(req, res, vehicle.areaAssigned)) {
+    return undefined;
   }
 
   const serviceLogId = Number(req.params.serviceLogId);

@@ -12,7 +12,7 @@ API health stays on `/api/health`. Authentication routes are mounted at `/vehicl
 | `POST` | `/vehicle-t4/login` | No | Verify a Google credential and return a session | Feature 1 |
 | `POST` | `/vehicle-t4/logout` | Yes | Invalidate the current session token | Feature 1 |
 | `POST` | `/api/vehicle/vehicles` | system admin, `area_admin` | Create a shared catalog vehicle. The list is not filtered by the caller's area | Feature 2 |
-| `GET` | `/api/vehicle/vehicles` | system admin, `area_admin`, `maintenance` | List every vehicle by make, model, then id | Feature 2 |
+| `GET` | `/api/vehicle/vehicles` | system admin, `area_admin`, `maintenance` | List vehicles by make, model, then id. An area admin sees only their area | Feature 2 |
 | `GET` | `/api/vehicle/vehicles/:vehicleId` | system admin, `area_admin`, `maintenance` | Fetch one vehicle with mileage and service logs | Feature 2 |
 | `PUT` | `/api/vehicle/vehicles/:vehicleId` | system admin, `area_admin` | Update a vehicle | Feature 2 |
 | `DELETE` | `/api/vehicle/vehicles/:vehicleId` | system admin, `area_admin` | Delete a vehicle and its logs | Feature 2 |
@@ -136,7 +136,7 @@ Authenticated handlers set `req.user.id` and `req.user.role` from the session's 
 
 ## Vehicles
 
-Vehicle routes are mounted at `/api/vehicle`. Every vehicle route uses `authenticate`. A `requestor` receives `403` `{ "message": "Admin role required." }` on every vehicle route. A `maintenance` user receives that same `403` on `POST`, `PUT`, and `DELETE` `/api/vehicle/vehicles`. Those writes use `requireAnyAdmin`, so a system admin (`system_admin` or legacy `admin`) and an `area_admin` pass. List, fetch, mileage logs, service logs, and service comment updates use `requireFleetAccess` and are allowed for a system admin, an `area_admin`, and `maintenance`. The list is the whole fleet. It is not filtered by the area admin's area. An area admin can create, update, delete, and log a vehicle whose `areaAssigned` is not their area.
+Vehicle routes are mounted at `/api/vehicle`. Every vehicle route uses `authenticate`. A `requestor` receives `403` `{ "message": "Admin role required." }` on every vehicle route. A `maintenance` user receives that same `403` on `POST`, `PUT`, and `DELETE` `/api/vehicle/vehicles`. Those writes use `requireAnyAdmin`, so a system admin (`system_admin` or legacy `admin`) and an `area_admin` pass. List, fetch, mileage logs, service logs, and service comment updates use `requireFleetAccess` and are allowed for a system admin, an `area_admin`, and `maintenance`. A system admin and a maintenance user see the whole fleet. An area admin's list, fetch, create, update, delete, and logs are limited to vehicles whose `areaAssigned` matches their area. Another area returns `403` `{ "message": "Area admin access restricted." }`.
 
 A `userId` in a create or update body is ignored. Responses do not include `userId`.
 

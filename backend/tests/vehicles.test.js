@@ -318,7 +318,7 @@ describe("Feature 2 — Vehicle Management", () => {
       ]);
     });
 
-    it("Area admin sees every vehicle", async () => {
+    it("Area admin sees vehicles in their area", async () => {
       const token = await signIn("area_admin");
       await db.vehicle.create(vehicleBody({ areaAssigned: "Athletics" }));
       await db.vehicle.create(
@@ -332,10 +332,7 @@ describe("Feature 2 — Vehicle Management", () => {
       const response = await authed(token).get("/api/vehicle/vehicles");
 
       expect(response.status).toBe(200);
-      expect(response.body.map((vehicle) => vehicle.areaAssigned).sort()).toEqual([
-        "Athletics",
-        "Support Central",
-      ]);
+      expect(response.body.map((vehicle) => vehicle.areaAssigned)).toEqual(["Athletics"]);
     });
 
     it("Maintenance views logs for a vehicle", async () => {
@@ -457,21 +454,29 @@ describe("Feature 2 — Vehicle Management", () => {
       expect(await db.vehicle.count()).toBe(1);
     });
 
-    it("Area admin can change a vehicle outside their area", async () => {
+    it("Area admin handles only vehicles in their area", async () => {
       const token = await signIn("area_admin");
       const support = await db.vehicle.create(
         vehicleBody({
           areaAssigned: "Support Central",
           vin: "1FTFW1E50NFA00012",
           licensePlateNumber: "OC5012",
+          color: "White",
+        })
+      );
+      const athletics = await db.vehicle.create(
+        vehicleBody({
+          areaAssigned: "Athletics",
+          vin: "1FTFW1E50NFA00014",
+          licensePlateNumber: "OC5014",
         })
       );
 
       const list = await authed(token).get("/api/vehicle/vehicles");
       expect(list.status).toBe(200);
-      expect(list.body.map((vehicle) => vehicle.areaAssigned)).toContain("Support Central");
+      expect(list.body.map((vehicle) => vehicle.areaAssigned)).toEqual(["Athletics"]);
 
-      const created = await authed(token)
+      const createdOther = await authed(token)
         .post("/api/vehicle/vehicles")
         .send(
           vehicleBody({
@@ -480,8 +485,24 @@ describe("Feature 2 — Vehicle Management", () => {
             licensePlateNumber: "OC5013",
           })
         );
+      expect(createdOther.status).toBe(403);
+      expect(createdOther.body).toEqual({ message: "Area admin access restricted." });
+
+      const created = await authed(token)
+        .post("/api/vehicle/vehicles")
+        .send(
+          vehicleBody({
+            areaAssigned: "Athletics",
+            vin: "1FTFW1E50NFA00015",
+            licensePlateNumber: "OC5015",
+          })
+        );
       expect(created.status).toBe(201);
-      expect(created.body.areaAssigned).toBe("Maintenance");
+      expect(created.body.areaAssigned).toBe("Athletics");
+
+      const detail = await authed(token).get(`/api/vehicle/vehicles/${support.id}`);
+      expect(detail.status).toBe(403);
+      expect(detail.body).toEqual({ message: "Area admin access restricted." });
 
       const updated = await authed(token)
         .put(`/api/vehicle/vehicles/${support.id}`)
@@ -493,17 +514,59 @@ describe("Feature 2 — Vehicle Management", () => {
             color: "Blue",
           })
         );
-      expect(updated.status).toBe(200);
-      expect(updated.body).toEqual({ message: "Vehicle was updated successfully." });
+      expect(updated.status).toBe(403);
+      expect(updated.body).toEqual({ message: "Area admin access restricted." });
+      expect((await db.vehicle.findByPk(support.id)).color).toBe("White");
+
+      const reassigned = await authed(token)
+        .put(`/api/vehicle/vehicles/${athletics.id}`)
+        .send(
+          vehicleBody({
+            areaAssigned: "Support Central",
+            vin: "1FTFW1E50NFA00014",
+            licensePlateNumber: "OC5014",
+          })
+        );
+      expect(reassigned.status).toBe(403);
+      expect((await db.vehicle.findByPk(athletics.id)).areaAssigned).toBe("Athletics");
 
       const mileage = await authed(token)
         .post(`/api/vehicle/vehicles/${support.id}/mileage-logs`)
         .send({ entryDate: localToday(), currentMileage: 15000 });
-      expect(mileage.status).toBe(201);
+      expect(mileage.status).toBe(403);
+      expect(mileage.body).toEqual({ message: "Area admin access restricted." });
+
+      const service = await authed(token)
+        .post(`/api/vehicle/vehicles/${support.id}/service-logs`)
+        .send({ entryDate: localToday(), servicePerformed: "Oil change" });
+      expect(service.status).toBe(403);
+      expect(service.body).toEqual({ message: "Area admin access restricted." });
 
       const removed = await authed(token).delete(`/api/vehicle/vehicles/${support.id}`);
-      expect(removed.status).toBe(200);
-      expect(removed.body).toEqual({ message: "Vehicle was deleted successfully!" });
+      expect(removed.status).toBe(403);
+      expect(await db.vehicle.findByPk(support.id)).not.toBeNull();
+
+      const ownMileage = await authed(token)
+        .post(`/api/vehicle/vehicles/${athletics.id}/mileage-logs`)
+        .send({ entryDate: localToday(), currentMileage: 15000 });
+      expect(ownMileage.status).toBe(201);
+
+      const ownUpdate = await authed(token)
+        .put(`/api/vehicle/vehicles/${athletics.id}`)
+        .send(
+          vehicleBody({
+            areaAssigned: "Athletics",
+            vin: "1FTFW1E50NFA00014",
+            licensePlateNumber: "OC5014",
+            color: "Blue",
+          })
+        );
+      expect(ownUpdate.status).toBe(200);
+      expect((await db.vehicle.findByPk(athletics.id)).color).toBe("Blue");
+
+      const ownDelete = await authed(token).delete(`/api/vehicle/vehicles/${athletics.id}`);
+      expect(ownDelete.status).toBe(200);
+      expect(await db.vehicle.findByPk(athletics.id)).toBeNull();
     });
 
     it("Maintenance cannot create, update, or delete a vehicle", async () => {

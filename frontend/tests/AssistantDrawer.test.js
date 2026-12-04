@@ -10,6 +10,7 @@ import { assistantOpen } from "../src/config/assistantState.js";
 import { clearCurrentUser, setCurrentUser } from "../src/config/session.js";
 import { chat, deskBrief, planTrip } from "../src/services/assistantServices.js";
 import { listDestinations } from "../src/services/destinationServices.js";
+import { listDrivers } from "../src/services/driverServices.js";
 import { createReservation } from "../src/services/reservationServices.js";
 import { createTestRouter, mountWithPlugins } from "./testUtils.js";
 
@@ -21,6 +22,10 @@ vi.mock("../src/services/assistantServices.js", () => ({
 
 vi.mock("../src/services/destinationServices.js", () => ({
   listDestinations: vi.fn(),
+}));
+
+vi.mock("../src/services/driverServices.js", () => ({
+  listDrivers: vi.fn(),
 }));
 
 vi.mock("../src/services/reservationServices.js", () => ({
@@ -136,6 +141,9 @@ describe("Feature 9 — AI Assistant", () => {
     vi.clearAllMocks();
     listDestinations.mockResolvedValue({
       data: [{ name: "Edmond High School" }, { name: "Memorial Road" }],
+    });
+    listDrivers.mockResolvedValue({
+      data: [{ id: 9, firstName: "Sam", lastName: "Driver", status: "valid" }],
     });
     deskBrief.mockResolvedValue({
       data: { pendingCount: 2, upcoming: [] },
@@ -450,6 +458,7 @@ describe("Feature 9 — AI Assistant", () => {
     async function fillTrip() {
       await choose("Destination", "Memorial Road");
       await choose("Vehicle type", "Van");
+      await choose("Driver", 9);
       const passengers = wrapper
         .findAllComponents({ name: "VTextField" })
         .find((item) => item.props("label") === "Passengers");
@@ -516,6 +525,7 @@ describe("Feature 9 — AI Assistant", () => {
       expect(planTrip).not.toHaveBeenCalled();
       expect(wrapper.text()).toContain("Destination is required.");
       expect(wrapper.text()).toContain("Vehicle type is required.");
+      expect(wrapper.text()).toContain("Select a driver for this vehicle.");
       expect(wrapper.text()).toContain("Passengers are required.");
     });
 
@@ -566,6 +576,7 @@ describe("Feature 9 — AI Assistant", () => {
         passengers: 4,
         start: "2027-08-19T13:00:00.000Z",
         end: "2027-08-19T17:00:00.000Z",
+        driverId: 9,
       });
       expect(wrapper.text()).toContain("2020 Ford Transit");
       expect(buttonByText(wrapper, "Confirm")).toBeUndefined();
@@ -583,6 +594,7 @@ describe("Feature 9 — AI Assistant", () => {
         start: "2027-08-19T13:00:00.000Z",
         end: "2027-08-19T17:00:00.000Z",
         vehicleId: 4,
+        driverId: 9,
       });
       expect(wrapper.text()).toContain("Memorial Road");
       expect(wrapper.text()).toContain("Reservation");

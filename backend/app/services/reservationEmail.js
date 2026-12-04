@@ -124,6 +124,23 @@ async function systemAdmins() {
   });
 }
 
+async function driverRecipientEmails(reservation) {
+  if (reservation?.id != null) {
+    const rows = await db.reservationDriver.findAll({
+      where: { reservationId: reservation.id },
+      order: [["id", "ASC"]],
+    });
+    const emails = rows
+      .map((row) => (row.driverEmail ? String(row.driverEmail).trim() : ""))
+      .filter(Boolean);
+    if (emails.length > 0) {
+      return emails;
+    }
+  }
+  const single = reservation?.driverEmail ? String(reservation.driverEmail).trim() : "";
+  return single ? [single] : [];
+}
+
 function pushRecipient(list, seen, email, role) {
   const address = email ? String(email).trim() : "";
   if (!address) {
@@ -140,7 +157,7 @@ function pushRecipient(list, seen, email, role) {
 async function buildRecipients(reservation, event, actor, areaEmail) {
   const requestor = await db.user.findByPk(reservation.requestorId);
   const admins = await systemAdmins();
-  const driverEmail = reservation.driverEmail ? String(reservation.driverEmail).trim() : "";
+  const driverEmails = await driverRecipientEmails(reservation);
   const actorIsAdmin = Boolean(actor && (isSystemAdmin(actor) || actor.role === "area_admin"));
   const actorEmail = actor?.email ? String(actor.email).trim().toLowerCase() : "";
   const list = [];
@@ -156,7 +173,9 @@ async function buildRecipients(reservation, event, actor, areaEmail) {
     add(areaEmail, "area");
   } else if (event === "approved") {
     add(requestor?.email, "requestor");
-    add(driverEmail, "driver");
+    for (const driverEmail of driverEmails) {
+      add(driverEmail, "driver");
+    }
     add(areaEmail, "area");
   } else if (event === "denied") {
     add(requestor?.email, "requestor");
@@ -165,10 +184,14 @@ async function buildRecipients(reservation, event, actor, areaEmail) {
       add(admin.email, "system_admin");
     }
     add(areaEmail, "area");
-    add(driverEmail, "driver");
+    for (const driverEmail of driverEmails) {
+      add(driverEmail, "driver");
+    }
   } else if (event === "cancelled") {
     add(requestor?.email, "requestor");
-    add(driverEmail, "driver");
+    for (const driverEmail of driverEmails) {
+      add(driverEmail, "driver");
+    }
     if (isSystemAdmin(actor)) {
       add(areaEmail, "area");
     }

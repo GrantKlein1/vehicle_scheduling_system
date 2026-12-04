@@ -3,7 +3,7 @@ import { computed, nextTick, onMounted, ref, watch } from "vue";
 import { useDisplay } from "vuetify";
 import VehicleIcon from "../components/vehicles/VehicleIcon.vue";
 import VehicleListPanel from "../components/vehicles/VehicleListPanel.vue";
-import { isAnyAdmin } from "../config/roles.js";
+import { isAnyAdmin, isAreaAdmin } from "../config/roles.js";
 import { currentUser } from "../config/session.js";
 import {
   AREA_OPTIONS,
@@ -36,6 +36,19 @@ import {
 
 const display = useDisplay();
 const isAdmin = computed(() => isAnyAdmin(currentUser.value));
+const ownAreaName = computed(() => {
+  if (!isAreaAdmin(currentUser.value)) {
+    return "";
+  }
+  return String(currentUser.value?.areaName ?? "").trim();
+});
+const areaLocked = computed(() => isAreaAdmin(currentUser.value));
+const areaChoices = computed(() => {
+  if (!areaLocked.value) {
+    return AREA_OPTIONS;
+  }
+  return ownAreaName.value ? [ownAreaName.value] : [];
+});
 
 const vehicles = ref([]);
 const loadError = ref("");
@@ -127,7 +140,7 @@ function emptyVehicle() {
     passengerCapacity: "",
     licensePlateNumber: "",
     licensePlateExpirationMonth: null,
-    areaAssigned: null,
+    areaAssigned: ownAreaName.value || null,
     status: "available",
   };
 }
@@ -252,8 +265,16 @@ function vehicleFieldMessage(key, value) {
   if (key === "licensePlateExpirationMonth" && !integerInRange(value, 1, 12)) {
     return "License Plate Expiration Month must be from 1 through 12.";
   }
-  if (key === "areaAssigned" && !AREA_OPTIONS.includes(value)) {
-    return "Area Assigned must be Athletics, Support Central, or Maintenance.";
+  if (key === "areaAssigned") {
+    if (areaLocked.value) {
+      if (!ownAreaName.value || value !== ownAreaName.value) {
+        return "Area Assigned must be your area.";
+      }
+      return "";
+    }
+    if (!AREA_OPTIONS.includes(value)) {
+      return "Area Assigned must be Athletics, Support Central, or Maintenance.";
+    }
   }
   return "";
 }
@@ -426,7 +447,7 @@ function vehiclePayload() {
       ? null
       : String(form.value.licensePlateNumber ?? "").trim().toUpperCase(),
     licensePlateExpirationMonth: golfCart ? null : toInteger(form.value.licensePlateExpirationMonth),
-    areaAssigned: form.value.areaAssigned,
+    areaAssigned: areaLocked.value ? ownAreaName.value : form.value.areaAssigned,
   };
 }
 
@@ -1055,7 +1076,8 @@ onMounted(async () => {
                 <v-select
                   v-model="form.areaAssigned"
                   label="Area Assigned"
-                  :items="AREA_OPTIONS"
+                  :items="areaChoices"
+                  :disabled="areaLocked"
                   :error-messages="vehicleErrors.areaAssigned"
                   @update:focused="focused => onVehicleBlur('areaAssigned', focused)"
                 />

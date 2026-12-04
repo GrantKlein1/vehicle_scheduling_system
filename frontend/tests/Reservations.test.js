@@ -16,6 +16,7 @@ vi.mock("../src/services/reservationServices.js", () => ({
   denyReservation: vi.fn(),
   cancelReservation: vi.fn(),
   updateReservationVehicles: vi.fn(),
+  updateReservationDrivers: vi.fn(),
 }));
 
 vi.mock("../src/services/destinationServices.js", () => ({
@@ -240,6 +241,7 @@ describe("Feature 6 — Reservation Management Frontend", () => {
     expect(wrapper.vm.isCreateDialogOpen).toBe(true);
 
     wrapper.vm.reservationForm.vehicleIds = [1];
+    wrapper.vm.reservationForm.driverIds = [1];
     wrapper.vm.reservationForm.destinationName = "Guthrie High School";
     wrapper.vm.reservationForm.start = "2026-11-02 08:00";
     wrapper.vm.reservationForm.end = "2026-11-02 12:00";
@@ -258,10 +260,11 @@ describe("Feature 6 — Reservation Management Frontend", () => {
     expect(wrapper.vm.isCreateDialogOpen).toBe(false);
   });
 
-  it("Populates driverOptions with valid drivers only and autofills email when available", async () => {
+  it("Offers valid drivers and requires one driver for each vehicle", async () => {
     driverServices.listDrivers.mockResolvedValue({
       data: [
         { id: 1, firstName: "Sam", lastName: "Driver", status: "valid", email: "sdriver@eagles.oc.edu" },
+        { id: 3, firstName: "Alex", lastName: "Rivera", status: "valid" },
         { id: 2, firstName: "Morgan", lastName: "Reed", status: "expired", email: "mreed@eagles.oc.edu" },
       ],
     });
@@ -269,9 +272,34 @@ describe("Feature 6 — Reservation Management Frontend", () => {
     await wrapper.vm.$nextTick();
     await new Promise((resolve) => setTimeout(resolve, 50));
 
-    expect(wrapper.vm.driverOptions).toEqual(["Sam Driver"]);
-    wrapper.vm.onDriverChange("Sam Driver");
-    expect(wrapper.vm.reservationForm.driverEmail).toBe("sdriver@eagles.oc.edu");
+    expect(wrapper.vm.driverChoices).toEqual([
+      { id: 1, title: "Sam Driver" },
+      { id: 3, title: "Alex Rivera" },
+    ]);
+
+    wrapper.vm.openCreateDialog();
+    wrapper.vm.reservationForm.vehicleIds = [1, 2];
+    wrapper.vm.reservationForm.driverIds = [1];
+    wrapper.vm.reservationForm.destinationName = "Edmond High School";
+    wrapper.vm.reservationForm.start = "2026-11-02 08:00";
+    wrapper.vm.reservationForm.end = "2026-11-02 12:00";
+    await wrapper.vm.handleCreateReservation();
+    expect(reservationServices.createReservation).not.toHaveBeenCalled();
+    expect(wrapper.vm.reservationFormErrors.driverIds).toBe(
+      "Select at least 2 drivers, one for each vehicle."
+    );
+
+    wrapper.vm.reservationForm.driverIds = [1, 3];
+    await wrapper.vm.handleCreateReservation();
+    expect(reservationServices.createReservation).toHaveBeenCalledWith(
+      expect.objectContaining({
+        driverIds: [1, 3],
+        drivers: [
+          { driverId: 1, driverName: "Sam Driver", driverEmail: "sdriver@eagles.oc.edu" },
+          { driverId: 3, driverName: "Alex Rivera", driverEmail: null },
+        ],
+      })
+    );
   });
 
   it("Create form sends every selected vehicle", async () => {
@@ -294,6 +322,7 @@ describe("Feature 6 — Reservation Management Frontend", () => {
 
     wrapper.vm.openCreateDialog();
     wrapper.vm.reservationForm.vehicleIds = [1, 2];
+    wrapper.vm.reservationForm.driverIds = [1, 2];
     wrapper.vm.reservationForm.destinationName = "Edmond High School";
     wrapper.vm.reservationForm.start = "2026-11-02 08:00";
     wrapper.vm.reservationForm.end = "2026-11-02 12:00";

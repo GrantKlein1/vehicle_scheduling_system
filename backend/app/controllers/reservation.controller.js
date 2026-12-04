@@ -6,11 +6,15 @@ import logger from "../config/logger.js";
 import { isAnyAdmin, isAreaAdmin, isSystemAdmin } from "../authorization/roles.js";
 import { dispatchReservationEmail } from "../services/reservationEmail.js";
 import {
+  driversFromReservation,
   loadReservation,
   presentReservation,
+  reservationIncludes,
   reservationScopeWhere,
   validateReservationInput,
+  vehicleIdsOnReservation,
   vehicleDisplayName,
+  writeReservationDrivers,
   writeReservationVehicles,
 } from "../services/reservationQueries.js";
 
@@ -31,6 +35,7 @@ export async function createReservation(req, res) {
       purpose: storedPurpose,
       driverName: storedDriverName,
       driverEmail: storedDriverEmail,
+      drivers: storedDrivers,
       notes: storedNotes,
     } = validated.value;
 
@@ -72,7 +77,15 @@ export async function createReservation(req, res) {
         `Start Time: ${startDate}`,
         `End Time: ${endDate}`,
         `Area: ${finalAreaName || "None"}`,
-        `Driver: ${storedDriverName || "No driver assigned"}${storedDriverEmail ? ` (${storedDriverEmail})` : ""}`,
+        `Drivers: ${
+          storedDrivers.length
+            ? storedDrivers
+                .map((driver) =>
+                  driver.driverEmail ? `${driver.driverName} (${driver.driverEmail})` : driver.driverName
+                )
+                .join(", ")
+            : "No driver assigned"
+        }`,
         `Purpose: ${storedPurpose || "None"}`,
         `Passengers: ${storedPassengers}`,
         `Notes: ${storedNotes || "None"}`,
@@ -90,6 +103,12 @@ export async function createReservation(req, res) {
     if (written.error) {
       await reservation.destroy();
       return res.status(written.error.status).json({ message: written.error.message });
+    }
+
+    const writtenDrivers = await writeReservationDrivers(reservation, storedDrivers);
+    if (writtenDrivers.error) {
+      await reservation.destroy();
+      return res.status(writtenDrivers.error.status).json({ message: writtenDrivers.error.message });
     }
 
     await dispatchReservationEmail({ reservation, event: "submitted", actor: req.user });
@@ -150,14 +169,7 @@ export async function listReservations(req, res) {
 
     const reservations = await db.reservation.findAll({
       where: whereClause,
-      include: [
-        {
-          model: db.reservationVehicle,
-          as: "assignedVehicles",
-          attributes: ["id", "vehicleId", "vehicleName"],
-          separate: true,
-        },
-      ],
+      include: reservationIncludes(),
       order: [
         ["start", "DESC"],
         ["id", "DESC"],
@@ -325,7 +337,7 @@ export async function changeReservationVehicles(req, res) {
       return res.status(403).json({ message: "Admin role required." });
     }
 
-    const reservation = await db.reservation.findByPk(req.params.id);
+    const reservation = await loadReservation(req.params.id);
     if (!reservation) {
       return res.status(404).json({ message: "Reservation not found." });
     }
@@ -347,8 +359,7 @@ export async function changeReservationVehicles(req, res) {
         end: reservation.end,
         areaName: reservation.areaName,
         purpose: reservation.purpose,
-        driverName: reservation.driverName,
-        driverEmail: reservation.driverEmail,
+        drivers: driversFromReservation(reservation),
         passengers: reservation.passengers,
         notes: reservation.notes,
       },
@@ -369,6 +380,60 @@ export async function changeReservationVehicles(req, res) {
     return res.json(presentReservation(updated));
   } catch (err) {
     logger.error(`Error changing reservation vehicles: ${err.message}`);
+    return res.status(500).json({ message: err.message });
+  }
+}
+
+export async function changeReservationDrivers(req, res) {
+  try {
+    if (!isAnyAdmin(req.user)) {
+      return res.status(403).json({ message: "Admin role required." });
+    }
+
+    const reservation = await loadReservation(req.params.id);
+    if (!reservation) {
+      return res.status(404).json({ message: "Reservation not found." });
+    }
+
+    if (isAreaAdmin(req.user) && reservation.areaName !== req.user.areaName) {
+      return res.status(403).json({ message: "Area admin access restricted." });
+    }
+
+    if (reservation.status !== "pending" && reservation.status !== "approved") {
+      return res.status(400).json({ message: "This reservation's drivers cannot be changed." });
+    }
+
+    const validated = await validateReservationInput(
+      {
+        vehicleIds: [...vehicleIdsOnReservation(reservation)],
+        destinationName: reservation.destinationName,
+        start: reservation.start,
+        end: reservation.end,
+        areaName: reservation.areaName,
+        purpose: reservation.purpose,
+        passengers: reservation.passengers,
+        notes: reservation.notes,
+        drivers: req.body?.drivers,
+        driverIds: req.body?.driverIds,
+        driverId: req.body?.driverId,
+        driverName: req.body?.driverName,
+        driverEmail: req.body?.driverEmail,
+      },
+      { excludeReservationId: reservation.id, skipPastCheck: true }
+    );
+    if (validated.error) {
+      return res.status(validated.error.status).json({ message: validated.error.message });
+    }
+
+    const written = await writeReservationDrivers(reservation, validated.value.drivers);
+    if (written.error) {
+      return res.status(written.error.status).json({ message: written.error.message });
+    }
+
+    const updated = await loadReservation(reservation.id);
+    return res.json(presentReservation(updated));
+  } catch (err) {
+    logger.error(`Error changing reservation drivers: ${err.message}`);
     return res.status(500).json({ message: err.message });
   }
 }

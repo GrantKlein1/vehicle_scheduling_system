@@ -80,7 +80,7 @@ They do **not** authorize new scope — implement only from `features/feature-*.
 | Rule | Enforcement | Introduced |
 |------|-------------|------------|
 | Vehicles are one shared catalog and have no `userId` | `vehicles` table and create/update ignore `userId` | Feature 2 |
-| A system admin or an `area_admin` can list, fetch, create, update, and delete every vehicle. The list is not filtered by the area admin's area | `requireAnyAdmin` and `requireFleetAccess` | Feature 2 |
+| A system admin can list, fetch, create, update, and delete every vehicle. An `area_admin` can do that only for vehicles in their area. Another area returns `403` `{ "message": "Area admin access restricted." }` | `requireAnyAdmin`, `requireFleetAccess`, and `canAccessArea` | Feature 2 |
 | `maintenance` can list, fetch, and append logs, and cannot create, update, or delete a vehicle | `requireFleetAccess` and `requireAnyAdmin` | Feature 2 |
 | A `requestor` receives `403` `{ "message": "Admin role required." }` on every vehicle route | `requireFleetAccess` | Feature 2 |
 | Catalog writes by `maintenance` return `403` `{ "message": "Admin role required." }` | `requireAnyAdmin` | Feature 2 |

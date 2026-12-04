@@ -94,6 +94,8 @@ function reservationPayload(source) {
     passengers: source.passengers,
     driverName: source.driverName,
     driverEmail: source.driverEmail,
+    ...(Array.isArray(source.drivers) && source.drivers.length ? { drivers: source.drivers } : {}),
+    ...(Array.isArray(source.driverIds) && source.driverIds.length ? { driverIds: source.driverIds } : {}),
     purpose: source.purpose,
     notes: source.notes,
   };

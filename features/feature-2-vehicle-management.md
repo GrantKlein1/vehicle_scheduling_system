@@ -7,7 +7,7 @@
 **Input:** A system admin or an area admin keeps a shared vehicle catalog on one screen. A maintenance user can view that catalog and record mileage and services. A vehicle is not owned by a user.
 **Depends on:** [Feature 1 — User Authentication](feature-1-user-auth.md)
 
-A system admin is `system_admin`. A legacy `admin` session is a system admin (`isSystemAdmin`). An area admin is `area_admin`, assigned to one area, and can list, create, update, and delete every vehicle, and can append mileage and service logs. That catalog is not limited to the area admin's area. See [ADR-0001](../docs/adr/0001-system-and-area-admins.md).
+A system admin is `system_admin`. A legacy `admin` session is a system admin (`isSystemAdmin`). An area admin is `area_admin`, assigned to one area, and can list, create, update, and delete vehicles only in that area, and can append mileage and service logs only for those vehicles. See [ADR-0001](../docs/adr/0001-system-and-area-admins.md).
 
 ---
 
@@ -33,7 +33,7 @@ A system admin is `system_admin`. A legacy `admin` session is a system admin (`i
 
 ### US-2.3: Read Vehicle Catalog
 **As a** signed-in system admin, area admin, or maintenance user
-**I want to** see every vehicle in the catalog
+**I want to** see the vehicles I am allowed to manage
 **So that** I can review the fleet
 
 **Priority:** P1
@@ -92,9 +92,9 @@ A system admin is `system_admin`. A legacy `admin` session is a system admin (`i
 ### Functional Requirements
 
 - **FR-001:** Every vehicle endpoint MUST require authentication (`authenticate` middleware).
-- **FR-002:** An authenticated system admin or `area_admin` MUST be able to list vehicles, fetch one vehicle, create a vehicle, update a vehicle, and delete a vehicle. `system_admin` and a legacy `admin` are system admins (`isSystemAdmin`). An `area_admin` passes `isAnyAdmin`. The list is every vehicle, not only vehicles whose `areaAssigned` matches the area admin's area.
+- **FR-002:** An authenticated system admin or `area_admin` MUST be able to list vehicles, fetch one vehicle, create a vehicle, update a vehicle, and delete a vehicle. `system_admin` and a legacy `admin` are system admins (`isSystemAdmin`). An `area_admin` passes `isAnyAdmin`. A system admin list is every vehicle. An area admin list, fetch, create, update, delete, and log are limited to vehicles whose `areaAssigned` matches that admin's area. A vehicle outside that area returns `403` with `{ "message": "Area admin access restricted." }`. An area admin cannot reassign a vehicle to another area.
 - **FR-003:** `POST`, `PUT`, and `DELETE` on a vehicle MUST succeed only for `isAnyAdmin` (`requireAnyAdmin`). A `maintenance` user who calls those endpoints MUST receive HTTP `403` with `{ "message": "Admin role required." }`.
-- **FR-004:** An authenticated system admin, `area_admin`, or `maintenance` user MUST be able to list vehicles, fetch one vehicle, append a mileage log, and append a service log. An area admin's list and logs are the whole fleet.
+- **FR-004:** An authenticated system admin, `area_admin`, or `maintenance` user MUST be able to list vehicles, fetch one vehicle, append a mileage log, and append a service log. A system admin and a maintenance user see the whole fleet. An area admin's list and logs are only vehicles in their area.
 - **FR-005:** A `requestor` who calls any vehicle endpoint MUST receive HTTP `403` with `{ "message": "Admin role required." }`.
 - **FR-006:** A vehicle MUST NOT have a `userId`. A `userId` in the request body MUST be ignored and MUST NOT be stored.
 - **FR-007:** Every input string MUST be trimmed. A required string that is missing, empty, or whitespace-only MUST be rejected with HTTP `400`.
@@ -113,16 +113,16 @@ A system admin is `system_admin`. A legacy `admin` session is a system admin (`i
 
 ## Assumptions
 
-- Feature 1 user authentication is merged and active. Roles are `requestor`, `system_admin`, `area_admin`, and `maintenance`. A legacy `admin` is a system admin (`isSystemAdmin`). An `area_admin` is assigned to one area and can list, create, update, delete, and log mileage and service on every vehicle.
+- Feature 1 user authentication is merged and active. Roles are `requestor`, `system_admin`, `area_admin`, and `maintenance`. A legacy `admin` is a system admin (`isSystemAdmin`). An `area_admin` is assigned to one area and can list, create, update, delete, and log mileage and service only for vehicles in that area.
 - The `MenuBar` component exists. **Vehicle** uses `to: { name: "vehicles" }` and roles `admin`, `system_admin`, `area_admin`, and `maintenance`. `roleMatchesNav` shows it to a system admin, a legacy `admin`, an area admin, and a maintenance user. A requestor does not see that item.
 - An `area_admin` user row must have an `areaId` for an existing area. `db.user.create({ role: "area_admin" })` throws. Backend tests use `createArea`, then `createUser({ role: "area_admin", areaId })` from `backend/tests/helpers.js`.
 - `db.user.create({ role: "admin" })` rewrites the role to `system_admin` in the user model's `beforeValidate` hook. A test of the stored legacy role uses `insertLegacyAdmin` from that same helpers file.
-- Vehicles are one shared catalog. They are not private to the user who created them, and they are not limited to the area admin's area.
+- Vehicles are one shared catalog. They are not private to the user who created them. An area admin only sees and changes vehicles whose `areaAssigned` matches their area.
 - Catalog create, edit, and delete happen in dialogs on a single view (`/vehicle`).
 - Each vehicle has one category. Feature 3 uses that category when it records which vehicle types a driver is approved to drive. This feature does not create drivers.
 - Feature 5 will own area name, logo, and notification email. This feature stores only the area name on the vehicle.
 - Feature 6 will store `vehicleId` on a reservation when a vehicle is assigned. This feature does not create reservations.
-- A system admin, an area admin, and a maintenance user can read the whole fleet. The list is not filtered by `areaAssigned`.
+- A system admin and a maintenance user can read the whole fleet. An area admin's list is filtered to `areaAssigned` matching their area.
 - Trip problem notices (Low Gas, Dirty, Maintenance needed) are not a vehicle-catalog record. They belong to later reservation and admin-queue work.
 
 ---
@@ -144,27 +144,27 @@ A system admin is `system_admin`. A legacy `admin` session is a system admin (`i
 - No session on `/vehicle`: redirect to `/login`. A vehicle API call with no token: HTTP `401`.
 - A signed-in `requestor` opening `/vehicle`: redirect to home. **Vehicle** is not in that user's `MenuBar`.
 - A signed-in `area_admin` opening `/vehicle`: stay on the vehicle list. **Vehicle** is in that user's `MenuBar`. **Add Vehicle**, **Edit vehicle**, and **Delete vehicle** are shown.
-- An `area_admin` list is every vehicle, including a vehicle whose `areaAssigned` is not that admin's area. A system admin list is the same full list. Create, update, delete, and mileage and service logs succeed for a vehicle in any area.
+- An `area_admin` list includes only vehicles whose `areaAssigned` matches their area. Fetch, create, update, delete, and mileage and service logs for another area return `403` with `{ "message": "Area admin access restricted." }`. A system admin list is the full catalog.
 - A `userId` sent with a create or update is dropped. The stored row has no `userId`.
 
 ## Success Criteria
 
 - **SC-001:** Every Gherkin scenario is covered by an automated test in the Test Coverage Map.
-- **SC-002:** A system admin or an area admin can create, view, update, and delete a vehicle on one screen, using dialogs. The area admin can do that for a vehicle outside their assigned area.
+- **SC-002:** A system admin or an area admin can create, view, update, and delete a vehicle on one screen, using dialogs. The area admin can do that only for a vehicle in their assigned area.
 - **SC-003:** A requestor cannot call vehicle endpoints. A maintenance user cannot create, update, or delete a vehicle.
 - **SC-004:** A system admin, an area admin, or a maintenance user can list vehicles and append a mileage log and a service log.
 - **SC-005:** `npm test` passes.
 
 ## Data Ownership & Isolation
 
-Vehicles belong to one shared catalog. There is no `userId` on a vehicle. A system admin or an area admin changes every catalog row. Those roles and a maintenance user read the catalog and append logs. Rows are not filtered by the caller's area.
+Vehicles belong to one shared catalog. There is no `userId` on a vehicle. A system admin changes every catalog row. An area admin changes only rows in their area. A system admin and a maintenance user read the whole catalog and append logs. An area admin's rows are filtered to their area.
 
 | Rule | Requirement |
 |------|-------------|
-| **Read scope** | `GET /api/vehicle/vehicles` and `GET /api/vehicle/vehicles/:vehicleId` return the shared catalog to an authenticated system admin, `area_admin`, or `maintenance` user. The rows are not filtered by the caller's area. |
-| **Write scope** | `PUT` and `DELETE` `/api/vehicle/vehicles/:vehicleId` succeed for a system admin or an `area_admin` (`requireAnyAdmin`). |
-| **Create scope** | `POST /api/vehicle/vehicles` succeeds for a system admin or an `area_admin`. The row is saved with no `userId`. `areaAssigned` may be any of the three area names, including a name that is not the area admin's area. |
-| **Log scope** | `POST` mileage and service logs succeed for a system admin, an `area_admin`, and `maintenance`. They append a row for that `vehicleId`. |
+| **Read scope** | `GET /api/vehicle/vehicles` and `GET /api/vehicle/vehicles/:vehicleId` return the shared catalog to an authenticated system admin or `maintenance` user. An `area_admin` receives only vehicles whose `areaAssigned` matches their area. A vehicle in another area returns `403` with `{ "message": "Area admin access restricted." }`. |
+| **Write scope** | `PUT` and `DELETE` `/api/vehicle/vehicles/:vehicleId` succeed for a system admin, or for an `area_admin` when the vehicle stays in their area (`requireAnyAdmin` plus the area check). |
+| **Create scope** | `POST /api/vehicle/vehicles` succeeds for a system admin, or for an `area_admin` when `areaAssigned` is their area. The row is saved with no `userId`. Another area returns `403` with `{ "message": "Area admin access restricted." }`. |
+| **Log scope** | `POST` mileage and service logs succeed for a system admin and `maintenance` on any vehicle, and for an `area_admin` only on a vehicle in their area. |
 | **Requestor access** | Any vehicle endpoint returns `403` with `{ "message": "Admin role required." }`. |
 | **Maintenance catalog changes** | `POST`, `PUT`, and `DELETE` on a vehicle return `403` with `{ "message": "Admin role required." }`. |
 | **UI scope** | `Vehicles.vue` and the **Vehicle** `MenuBar` item render for a system admin, an `area_admin`, or a `maintenance` user. **Add Vehicle**, **Edit vehicle**, and **Delete vehicle** render when `isAnyAdmin`. |
@@ -177,7 +177,7 @@ Vehicles belong to one shared catalog. There is no `userId` on a vehicle. A syst
 - **Vehicle**: one shared catalog row (no `userId`). Fields: category, make, model, year, VIN, purchased date, color, passenger capacity, license plate number, license plate expiration month, area assigned. Category is exactly one of Golf Cart, Truck, Car, or Van. On a Truck, Car, or Van, the VIN is a 17-character VIN and the license plate is 2 to 8 letters or digits. A Golf Cart has neither.
 - **Mileage log**: a date and a current mileage for one vehicle. The date is the current day or a past date.
 - **Service log**: a date and a service performed for one vehicle. The service is Repair, Oil change, or Tire replacement. The date is the current day or a past date.
-- **User / Session**: required for navigation and API calls. Roles are `requestor`, `system_admin`, `area_admin`, and `maintenance` (Feature 1). A legacy `admin` is a system admin. A system admin or an area admin creates, updates, and deletes every vehicle, and can append logs. A maintenance user reads the fleet and appends logs, and cannot change catalog rows. A requestor cannot open the vehicle screen or call vehicle endpoints.
+- **User / Session**: required for navigation and API calls. Roles are `requestor`, `system_admin`, `area_admin`, and `maintenance` (Feature 1). A legacy `admin` is a system admin. A system admin creates, updates, and deletes every vehicle, and can append logs. An area admin does that only for vehicles in their area. A maintenance user reads the fleet and appends logs, and cannot change catalog rows. A requestor cannot open the vehicle screen or call vehicle endpoints.
 
 ---
 
@@ -190,7 +190,7 @@ The error tables in this section are normative for HTTP `400` responses. Gherkin
 | Method | Endpoint | Auth | Purpose |
 |--------|----------|------|---------|
 | `POST` | `/api/vehicle/vehicles` | system admin, `area_admin` | Create a vehicle |
-| `GET` | `/api/vehicle/vehicles` | system admin, `area_admin`, `maintenance` | List all vehicles. The list is not filtered by the caller's area |
+| `GET` | `/api/vehicle/vehicles` | system admin, `area_admin`, `maintenance` | List vehicles. An area admin's list is only their area |
 | `GET` | `/api/vehicle/vehicles/:vehicleId` | system admin, `area_admin`, `maintenance` | Fetch one vehicle, including logs |
 | `PUT` | `/api/vehicle/vehicles/:vehicleId` | system admin, `area_admin` | Update a vehicle |
 | `DELETE` | `/api/vehicle/vehicles/:vehicleId` | system admin, `area_admin` | Delete a vehicle and its logs |
@@ -686,13 +686,13 @@ There is no `userId` column.
 - **Then** the API returns `200`
 - **And** the Chevrolet Malibu comes before the Ford F-150
 
-#### Scenario: Area admin sees every vehicle
+#### Scenario: Area admin sees vehicles in their area
 - **Given** I am signed in as an area admin assigned to `Athletics`
 - **And** a vehicle assigned to `Athletics` exists
 - **And** a vehicle assigned to `Support Central` exists
 - **When** I send `GET /api/vehicle/vehicles`
 - **Then** the API returns `200`
-- **And** both vehicles are returned
+- **And** only the Athletics vehicle is returned
 
 #### Scenario: Maintenance views logs for a vehicle
 - **Given** I am signed in as a maintenance user
@@ -785,22 +785,26 @@ There is no `userId` column.
 - **Then** each response is `403` with `{ "message": "Admin role required." }`
 - **And** the catalog is unchanged
 
-#### Scenario: Area admin can change a vehicle outside their area
+#### Scenario: Area admin handles only vehicles in their area
 - **Given** I am signed in as an area admin assigned to `Athletics`
 - **And** a vehicle assigned to `Support Central` exists
+- **And** a vehicle assigned to `Athletics` exists
 - **When** I navigate directly to `/vehicle`
 - **Then** I stay on `/vehicle`
 - **When** I send `GET /api/vehicle/vehicles`
 - **Then** the API returns `200`
-- **And** that Support Central vehicle is in the list
+- **And** the Support Central vehicle is not in the list
 - **When** I send `POST /api/vehicle/vehicles` with a valid vehicle body whose `areaAssigned` is `Maintenance`
+- **Then** the API returns `403` with `{ "message": "Area admin access restricted." }`
+- **When** I send `POST /api/vehicle/vehicles` with a valid vehicle body whose `areaAssigned` is `Athletics`
 - **Then** the API returns `201`
-- **When** I send `PUT /api/vehicle/vehicles/:vehicleId` for the Support Central vehicle with a valid vehicle body
-- **Then** the API returns `200` with `{ "message": "Vehicle was updated successfully." }`
-- **When** I send `POST /api/vehicle/vehicles/:vehicleId/mileage-logs` for that Support Central vehicle with `entryDate` set to the current calendar date and `currentMileage` `15000`
-- **Then** the API returns `201`
-- **When** I send `DELETE /api/vehicle/vehicles/:vehicleId` for that Support Central vehicle
-- **Then** the API returns `200` with `{ "message": "Vehicle was deleted successfully!" }`
+- **When** I send `GET`, `PUT`, `DELETE`, a mileage log, or a service log for the Support Central vehicle
+- **Then** each response is `403` with `{ "message": "Area admin access restricted." }`
+- **And** that vehicle is unchanged
+- **When** I send `PUT` for the Athletics vehicle with `areaAssigned` `Support Central`
+- **Then** the API returns `403` with `{ "message": "Area admin access restricted." }`
+- **When** I send `PUT`, a mileage log, or `DELETE` for the Athletics vehicle while it stays in `Athletics`
+- **Then** those requests succeed
 
 #### Scenario: Maintenance cannot create, update, or delete a vehicle
 - **Given** I am signed in as a maintenance user
@@ -911,7 +915,7 @@ There is no `userId` column.
 
 ## Test Coverage Map
 
-Each Gherkin scenario above maps to at least one automated test. A system admin or an area admin creates, updates, and deletes vehicles. Those roles and a maintenance user can read the whole catalog and append logs. A requestor receives `403` on every vehicle endpoint. A maintenance user receives `403` on vehicle create, update, and delete. The list is not filtered by the area admin's area.
+Each Gherkin scenario above maps to at least one automated test. A system admin creates, updates, and deletes every vehicle. An area admin does the same only for vehicles in their area. A system admin, an area admin, and a maintenance user can read vehicles they are allowed to see and append logs. A requestor receives `403` on every vehicle endpoint. A maintenance user receives `403` on vehicle create, update, and delete. An area admin's list is filtered to their area.
 
 | Story | Scenario | Test file | Test name |
 | ----- | -------- | --------- | --------- |
@@ -934,7 +938,7 @@ Each Gherkin scenario above maps to at least one automated test. A system admin 
 | US-2.2 | Empty required field shows Required field | `frontend/tests/VehicleList.test.js` | `Empty required field shows Required field` |
 | US-2.3 | Signed-in system admin views the vehicle catalog | `backend/tests/vehicles.test.js`, `frontend/tests/VehicleList.test.js` | `Signed-in system admin views the vehicle catalog` |
 | US-2.3 | Vehicle list is sorted by make | `backend/tests/vehicles.test.js` | `Vehicle list is sorted by make` |
-| US-2.3 | Area admin sees every vehicle | `backend/tests/vehicles.test.js` | `Area admin sees every vehicle` |
+| US-2.3 | Area admin sees vehicles in their area | `backend/tests/vehicles.test.js` | `Area admin sees vehicles in their area` |
 | US-2.3 | Maintenance views logs for a vehicle | `backend/tests/vehicles.test.js`, `frontend/tests/VehicleList.test.js` | `Maintenance views logs for a vehicle` |
 | US-2.4 | Row action buttons visible for a system admin | `frontend/tests/VehicleList.test.js` | `Row action buttons visible for a system admin` |
 | US-2.4 | Area admin row shows edit and delete | `frontend/tests/VehicleList.test.js` | `Area admin row shows edit and delete` |
@@ -944,7 +948,7 @@ Each Gherkin scenario above maps to at least one automated test. A system admin 
 | US-2.6 | Signed-in system admin deletes a vehicle with confirmation | `backend/tests/vehicles.test.js`, `frontend/tests/VehicleList.test.js` | `Signed-in system admin deletes a vehicle with confirmation` |
 | US-2.6 | Cancelled delete leaves the vehicle | `frontend/tests/VehicleList.test.js` | `Cancelled delete leaves the vehicle` |
 | US-2.7 | Requestor vehicle access is restricted | `backend/tests/vehicles.test.js`, `frontend/tests/VehicleList.test.js`, `frontend/tests/MenuBar.test.js` | `Requestor vehicle access is restricted` |
-| US-2.7 | Area admin can change a vehicle outside their area | `backend/tests/vehicles.test.js`, `frontend/tests/router.test.js` | `Area admin can change a vehicle outside their area` |
+| US-2.7 | Area admin handles only vehicles in their area | `backend/tests/vehicles.test.js`, `frontend/tests/router.test.js` | `Area admin handles only vehicles in their area`, `Area admin can open the vehicle page` |
 | US-2.7 | Maintenance cannot create, update, or delete a vehicle | `backend/tests/vehicles.test.js` | `Maintenance cannot create, update, or delete a vehicle` |
 | US-2.7 | Unauthenticated visit to the vehicle page redirects to login | `backend/tests/vehicles.test.js`, `frontend/tests/router.test.js` | `Unauthenticated visit to the vehicle page redirects to login` |
 | US-2.8 | Maintenance logs mileage on a vehicle | `backend/tests/vehicles.test.js`, `frontend/tests/VehicleList.test.js` | `Maintenance logs mileage on a vehicle` |

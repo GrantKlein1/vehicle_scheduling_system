@@ -227,6 +227,18 @@ describe("Feature 2 — Vehicle Management", () => {
       expect(wrapper.text()).toContain("Vehicles");
       expect(pageText()).toContain("Add Vehicle");
     });
+
+    it("Area admin add dialog is locked to their area", async () => {
+      setCurrentUser(userWithRole("area_admin", { areaId: 5, areaName: "Athletics" }));
+      const { wrapper } = await mountVehicles();
+
+      await clickControl("Add Vehicle");
+
+      const area = labeled(wrapper, "VSelect", "Area Assigned");
+      expect(area.props("modelValue")).toBe("Athletics");
+      expect(area.props("disabled")).toBe(true);
+      expect(area.props("items")).toEqual(["Athletics"]);
+    });
   });
 
   describe("US-2.2 — Create Vehicle", () => {

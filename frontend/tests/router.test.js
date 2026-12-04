@@ -63,7 +63,7 @@ describe("Feature 2 — Vehicle Management", () => {
       expect(router.currentRoute.value.name).toBe("login");
     });
 
-    it("Area admin can change a vehicle outside their area", async () => {
+    it("Area admin can open the vehicle page", async () => {
       setCurrentUser({
         ...signedInUser,
         role: "area_admin",

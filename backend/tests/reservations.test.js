@@ -681,6 +681,7 @@ describe("Feature 6 — Reservation Management", () => {
         start: "2026-11-02T08:00:00Z",
         end: "2026-11-02T12:00:00Z",
         areaName: support.name,
+        driverName: "Sam Driver",
       });
       expect(createRes.status).toBe(201);
       const createdId = createRes.body.id;
@@ -738,13 +739,27 @@ describe("Feature 6 — Reservation Management", () => {
         destinationName: "Edmond High School",
         start: "2026-11-02T08:00:00Z",
         end: "2026-11-02T12:00:00Z",
+        drivers: ["Sam Driver", "Alex Rivera"],
       });
 
       expect(res.status).toBe(201);
       expect(res.body.vehicleId).toBe(van.id);
       expect(res.body.vehicles.map((vehicle) => vehicle.id)).toEqual([van.id, car.id]);
+      expect(res.body.drivers.map((driver) => driver.name)).toEqual(["Sam Driver", "Alex Rivera"]);
       expect(res.body.vehicleName).toContain("Ford Transit");
       expect(res.body.vehicleName).toContain("Chevy Malibu");
+
+      const tooFewDrivers = await authed(token).post("/vehicleScheduling/reservations").send({
+        vehicleIds: [van.id, car.id],
+        destinationName: "Edmond High School",
+        start: "2026-11-09T08:00:00Z",
+        end: "2026-11-09T12:00:00Z",
+        drivers: ["Sam Driver"],
+      });
+      expect(tooFewDrivers.status).toBe(400);
+      expect(tooFewDrivers.body.message).toBe(
+        "Assign at least 2 drivers, one for each vehicle."
+      );
 
       const second = await authed(token).post("/vehicleScheduling/reservations").send({
         vehicleId: car.id,
@@ -775,6 +790,7 @@ describe("Feature 6 — Reservation Management", () => {
         start: "2026-11-06T08:00:00Z",
         end: "2026-11-06T12:00:00Z",
         passengers: 18,
+        drivers: ["Sam Driver", "Alex Rivera"],
       });
       expect(over.status).toBe(400);
       expect(over.body.message).toBe(
@@ -787,6 +803,7 @@ describe("Feature 6 — Reservation Management", () => {
         start: "2026-11-06T08:00:00Z",
         end: "2026-11-06T12:00:00Z",
         passengers: 17,
+        drivers: ["Sam Driver", "Alex Rivera"],
       });
       expect(within.status).toBe(201);
       expect(within.body.passengers).toBe(17);
@@ -806,6 +823,7 @@ describe("Feature 6 — Reservation Management", () => {
         end: new Date("2026-11-02T12:00:00Z"),
         areaName: "Athletics",
         status: "pending",
+        driverName: "Sam Driver",
       });
 
       const res = await authed(token)
@@ -842,6 +860,7 @@ describe("Feature 6 — Reservation Management", () => {
         end: new Date("2026-11-04T12:00:00Z"),
         areaName: "Athletics",
         status: "approved",
+        driverName: "Sam Driver",
       });
       const otherArea = await db.reservation.create({
         requestorId: user.id,
@@ -865,6 +884,63 @@ describe("Feature 6 — Reservation Management", () => {
         .send({ vehicleIds: [athleticsVehicle.id] });
       expect(denied.status).toBe(403);
       expect(denied.body.message).toBe("Area admin access restricted.");
+    });
+
+    it("An admin can assign multiple drivers, and fewer drivers than vehicles is rejected", async () => {
+      const { token } = await signIn("system_admin");
+      const { user } = await signIn("requestor");
+      const van = await createTestVehicle({ category: "Van" });
+      const car = await createTestVehicle({
+        make: "Chevy",
+        model: "Malibu",
+        year: 2023,
+        category: "Car",
+      });
+      const sam = await createTestDriver({
+        firstName: "Sam",
+        lastName: "Driver",
+        approvedCategories: "Van,Car",
+      });
+      const alex = await createTestDriver({
+        firstName: "Alex",
+        lastName: "Rivera",
+        approvedCategories: "Car",
+      });
+      const reservation = await db.reservation.create({
+        requestorId: user.id,
+        vehicleId: van.id,
+        vehicleName: "2022 Ford Transit",
+        destinationName: "Campus visit",
+        start: new Date("2026-11-08T08:00:00Z"),
+        end: new Date("2026-11-08T12:00:00Z"),
+        status: "pending",
+        driverName: "Sam Driver",
+      });
+      await db.reservationVehicle.bulkCreate([
+        { reservationId: reservation.id, vehicleId: van.id, vehicleName: "2022 Ford Transit" },
+        { reservationId: reservation.id, vehicleId: car.id, vehicleName: "2023 Chevy Malibu" },
+      ]);
+
+      const tooFew = await authed(token)
+        .put(`/vehicleScheduling/reservations/${reservation.id}/drivers`)
+        .send({ driverIds: [sam.id] });
+      expect(tooFew.status).toBe(400);
+      expect(tooFew.body.message).toBe("Assign at least 2 drivers, one for each vehicle.");
+
+      const uncovered = await authed(token)
+        .put(`/vehicleScheduling/reservations/${reservation.id}/drivers`)
+        .send({ driverIds: [alex.id, alex.id] });
+      expect(uncovered.status).toBe(400);
+
+      const updated = await authed(token)
+        .put(`/vehicleScheduling/reservations/${reservation.id}/drivers`)
+        .send({ driverIds: [sam.id, alex.id] });
+      expect(updated.status).toBe(200);
+      expect(updated.body.drivers.map((driver) => driver.name)).toEqual([
+        "Sam Driver",
+        "Alex Rivera",
+      ]);
+      expect(updated.body.driverName).toBe("Sam Driver, Alex Rivera");
     });
 
     it("Requestor cannot change vehicles, and a denied reservation stays fixed", async () => {
