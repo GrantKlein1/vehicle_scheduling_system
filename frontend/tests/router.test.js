@@ -64,3 +64,34 @@ describe("Feature 2 — Vehicle Management", () => {
     });
   });
 });
+describe("Feature 8 — Admin Page Route Guard", () => {
+  beforeEach(async () => {
+    clearCurrentUser();
+    await router.push({ name: "login" });
+    await router.isReady();
+  });
+
+  it("Requestor is blocked from the admin page", async () => {
+    setCurrentUser({
+      ...signedInUser,
+      role: "requestor",
+    });
+
+    await router.push("/admin");
+    await router.isReady();
+
+    expect(router.currentRoute.value.name).toBe("home");
+  });
+
+  it("Maintenance is blocked from the admin page", async () => {
+    setCurrentUser({
+      ...signedInUser,
+      role: "maintenance",
+    });
+
+    await router.push("/admin");
+    await router.isReady();
+
+    expect(router.currentRoute.value.name).toBe("home");
+  });
+});

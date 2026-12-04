@@ -8,6 +8,7 @@ const router = useRouter();
 
 const navItems = [
   { title: "Vehicle", to: { name: "vehicles" }, roles: ["admin", "maintenance"] },
+  { title: "Admin", to: { name: "admin" }, roles: ["admin"] },
 ];
 
 const visibleNavItems = computed(() =>
