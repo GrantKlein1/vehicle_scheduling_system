@@ -19,6 +19,7 @@ API health stays on `/api/health`. Authentication routes are mounted at `/vehicl
 | `POST` | `/api/vehicle/vehicles/:vehicleId/mileage-logs` | `admin`, `maintenance` | Append a mileage log | Feature 2 |
 | `POST` | `/api/vehicle/vehicles/:vehicleId/service-logs` | `admin`, `maintenance` | Append a service log | Feature 2 |
 | `PATCH` | `/api/vehicle/vehicles/:vehicleId/service-logs/:serviceLogId` | `admin`, `maintenance` | Update comments on a service log | Feature 2 |
+| `GET` | `/vehicle-t4/admin/schedule` | `admin` | Retrieve comprehensive schedule data for the admin view | Feature 8 |
 
 ## Conventions
 
