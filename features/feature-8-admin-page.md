@@ -3,7 +3,7 @@
 **Feature ID:** 8
 **Branch pattern:** `feature-8-admin-page`
 **Status:** Ready
-**Created:** 2026-03-30
+**Created:** 2026-10-28
 **Input:** Dedicated administrative schedule and management interface accessible exclusively to admin users for overseeing system resources, schedules, and administrative controls
 **Depends on:** [Feature 1 — User Authentication](feature-1-user-auth.md)
 **Related:** `features/reference/api.md`, `features/reference/data-model.md`, `features/reference/behavior.md`
