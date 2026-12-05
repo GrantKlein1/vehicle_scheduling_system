@@ -1,6 +1,7 @@
 import { Router } from "express";
 import authRoutes from "./auth.routes.js";
 import vehicleRoutes from "./vehicle.routes.js";
+import adminRoutes from "./admin.routes.js";
 import driverRoutes from "./driver.routes.js";
 import areaRoutes from "./area.routes.js";
 import assistantRoutes from "./assistant.routes.js";
@@ -23,6 +24,7 @@ apiRouter.use(reservationRoutes);
 
 const vehicleSchedulingRouter = Router();
 vehicleSchedulingRouter.use(authRoutes);
+vehicleSchedulingRouter.use("/admin", adminRoutes);
 vehicleSchedulingRouter.use(reservationRoutes);
 
 export { apiRouter, vehicleSchedulingRouter };

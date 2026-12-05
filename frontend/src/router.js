@@ -2,6 +2,7 @@ import { createRouter, createWebHistory } from "vue-router";
 import Home from "./views/Home.vue";
 import Login from "./views/Login.vue";
 import Vehicles from "./views/Vehicles.vue";
+import Admin from "./views/Admin.vue";
 import Drivers from "./views/Drivers.vue";
 import Destinations from "./views/Destinations.vue";
 import Areas from "./views/Areas.vue";
@@ -26,6 +27,11 @@ const router = createRouter({
       path: "/vehicle",
       name: "vehicles",
       component: Vehicles,
+    },
+    {
+      path: "/admin",
+      name: "admin",
+      component: Admin,
     },
     {
       path: "/driver",
@@ -96,6 +102,14 @@ router.beforeEach((to) => {
       return { name: "login" };
     }
     if (user.role === ROLES.MAINTENANCE) {
+      return { name: "home" };
+    }
+  }
+  if (to.name === "admin") {
+    if (!signedIn) {
+      return { name: "login" };
+    }
+    if (!isSystemAdmin(user)) {
       return { name: "home" };
     }
   }

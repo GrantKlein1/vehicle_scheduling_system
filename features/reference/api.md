@@ -1,6 +1,6 @@
 # API Reference
 
-**Status:** Feature 1 authentication, Feature 2 vehicle catalog, Feature 3 driver catalog, Feature 4 destination catalog, Feature 5 area management, Feature 6 reservation management, Feature 7 reservation email, and Feature 9 assistant are implemented.
+**Status:** Feature 1 authentication, Feature 2 vehicle catalog, Feature 3 driver catalog, Feature 4 destination catalog, Feature 5 area management, Feature 6 reservation management, Feature 7 reservation email, Feature 8 admin schedule, and Feature 9 assistant are implemented.
 
 API health stays on `/api/health`. Authentication routes are mounted at `/vehicle-t4`.
 
@@ -45,6 +45,7 @@ API health stays on `/api/health`. Authentication routes are mounted at `/vehicl
 | `POST` | `/api/assistant/chat` | Session (`authenticate`) | Send a sanitized conversation and receive `{ reply, draft }`. Also mounted at `/vehicle-t4/assistant/chat` | Feature 9 |
 | `POST` | `/api/assistant/trip` | Session (`authenticate`) | Find vehicles or draft a trip from the form. Also mounted at `/vehicle-t4/assistant/trip` | Feature 9 |
 | `POST` | `/api/assistant/tools/:name` | Tool token | Run one role-scoped assistant tool. Also mounted at `/vehicle-t4/assistant/tools/:name` | Feature 9 |
+| `GET` | `/vehicle-t4/admin/schedule` | system admin, legacy `admin` | Retrieve comprehensive schedule data for the admin view | Feature 8 |
 
 ## Conventions
 
