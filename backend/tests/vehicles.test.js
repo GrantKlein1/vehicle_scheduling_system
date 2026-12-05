@@ -5,7 +5,7 @@
 import request from "supertest";
 import app from "../server.js";
 import db from "../app/models/index.js";
-import { createSession, createUser, syncTestDatabase } from "./helpers.js";
+import { createArea, createSession, createUser, syncTestDatabase } from "./helpers.js";
 
 function vehicleBody(overrides = {}) {
   return {
@@ -25,11 +25,18 @@ function vehicleBody(overrides = {}) {
 }
 
 async function signIn(role) {
-  const user = await createUser({
+  const overrides = {
     role,
     email: `${role}@eagles.oc.edu`,
     googleSub: `google-sub-${role}`,
-  });
+  };
+
+  if (role === "area_admin") {
+    const area = await createArea("Athletics");
+    overrides.areaId = area.id;
+  }
+
+  const user = await createUser(overrides);
   const session = await createSession(user);
   return session.token;
 }
@@ -71,7 +78,7 @@ describe("Feature 2 — Vehicle Management", () => {
   });
 
   describe("US-2.2 — Create Vehicle", () => {
-    it("Signed-in admin creates a new vehicle", async () => {
+    it("Signed-in system admin creates a new vehicle", async () => {
       const token = await signIn("admin");
 
       const response = await authed(token).post("/api/vehicle/vehicles").send(vehicleBody());
@@ -178,7 +185,32 @@ describe("Feature 2 — Vehicle Management", () => {
 
       expect(response.status).toBe(400);
       expect(response.body).toEqual({
-        message: "License Plate Number must be 2 to 8 letters or digits.",
+        message: "Use 2 to 8 letters or numbers. Spaces and symbols are not allowed.",
+      });
+      expect(await db.vehicle.count()).toBe(0);
+    });
+
+    it("Create stores a lowercase license plate in uppercase", async () => {
+      const token = await signIn("admin");
+
+      const response = await authed(token)
+        .post("/api/vehicle/vehicles")
+        .send(vehicleBody({ licensePlateNumber: "oc1001" }));
+
+      expect(response.status).toBe(201);
+      expect(response.body.licensePlateNumber).toBe("OC1001");
+    });
+
+    it("Create with an unrecognized color is rejected", async () => {
+      const token = await signIn("admin");
+
+      const response = await authed(token)
+        .post("/api/vehicle/vehicles")
+        .send(vehicleBody({ color: "Not A Color" }));
+
+      expect(response.status).toBe(400);
+      expect(response.body).toEqual({
+        message: "Color must be a recognized color such as White, Black, Silver, Gray, Red, Blue, or Green.",
       });
       expect(await db.vehicle.count()).toBe(0);
     });
@@ -244,7 +276,7 @@ describe("Feature 2 — Vehicle Management", () => {
   });
 
   describe("US-2.3 — Read Vehicle Catalog", () => {
-    it("Signed-in admin views the vehicle catalog", async () => {
+    it("Signed-in system admin views the vehicle catalog", async () => {
       const token = await signIn("admin");
       await db.vehicle.create(
         vehicleBody({
@@ -286,6 +318,26 @@ describe("Feature 2 — Vehicle Management", () => {
       ]);
     });
 
+    it("Area admin sees every vehicle", async () => {
+      const token = await signIn("area_admin");
+      await db.vehicle.create(vehicleBody({ areaAssigned: "Athletics" }));
+      await db.vehicle.create(
+        vehicleBody({
+          areaAssigned: "Support Central",
+          vin: "1FTFW1E50NFA00011",
+          licensePlateNumber: "OC5011",
+        })
+      );
+
+      const response = await authed(token).get("/api/vehicle/vehicles");
+
+      expect(response.status).toBe(200);
+      expect(response.body.map((vehicle) => vehicle.areaAssigned).sort()).toEqual([
+        "Athletics",
+        "Support Central",
+      ]);
+    });
+
     it("Maintenance views logs for a vehicle", async () => {
       const token = await signIn("maintenance");
       await seedVehicleFour();
@@ -321,7 +373,7 @@ describe("Feature 2 — Vehicle Management", () => {
   });
 
   describe("US-2.5 — Edit Vehicle", () => {
-    it("Signed-in admin updates vehicle details", async () => {
+    it("Signed-in system admin updates vehicle details", async () => {
       const token = await signIn("admin");
       const vehicle = await db.vehicle.create(vehicleBody({ color: "White" }));
 
@@ -346,7 +398,7 @@ describe("Feature 2 — Vehicle Management", () => {
   });
 
   describe("US-2.6 — Delete Vehicle", () => {
-    it("Signed-in admin deletes a vehicle with confirmation", async () => {
+    it("Signed-in system admin deletes a vehicle with confirmation", async () => {
       const token = await signIn("admin");
       const vehicle = await db.vehicle.create(vehicleBody());
       await db.mileageLog.create({
@@ -405,6 +457,55 @@ describe("Feature 2 — Vehicle Management", () => {
       expect(await db.vehicle.count()).toBe(1);
     });
 
+    it("Area admin can change a vehicle outside their area", async () => {
+      const token = await signIn("area_admin");
+      const support = await db.vehicle.create(
+        vehicleBody({
+          areaAssigned: "Support Central",
+          vin: "1FTFW1E50NFA00012",
+          licensePlateNumber: "OC5012",
+        })
+      );
+
+      const list = await authed(token).get("/api/vehicle/vehicles");
+      expect(list.status).toBe(200);
+      expect(list.body.map((vehicle) => vehicle.areaAssigned)).toContain("Support Central");
+
+      const created = await authed(token)
+        .post("/api/vehicle/vehicles")
+        .send(
+          vehicleBody({
+            areaAssigned: "Maintenance",
+            vin: "1FTFW1E50NFA00013",
+            licensePlateNumber: "OC5013",
+          })
+        );
+      expect(created.status).toBe(201);
+      expect(created.body.areaAssigned).toBe("Maintenance");
+
+      const updated = await authed(token)
+        .put(`/api/vehicle/vehicles/${support.id}`)
+        .send(
+          vehicleBody({
+            areaAssigned: "Support Central",
+            vin: "1FTFW1E50NFA00012",
+            licensePlateNumber: "OC5012",
+            color: "Blue",
+          })
+        );
+      expect(updated.status).toBe(200);
+      expect(updated.body).toEqual({ message: "Vehicle was updated successfully." });
+
+      const mileage = await authed(token)
+        .post(`/api/vehicle/vehicles/${support.id}/mileage-logs`)
+        .send({ entryDate: localToday(), currentMileage: 15000 });
+      expect(mileage.status).toBe(201);
+
+      const removed = await authed(token).delete(`/api/vehicle/vehicles/${support.id}`);
+      expect(removed.status).toBe(200);
+      expect(removed.body).toEqual({ message: "Vehicle was deleted successfully!" });
+    });
+
     it("Maintenance cannot create, update, or delete a vehicle", async () => {
       const token = await signIn("maintenance");
       const vehicle = await db.vehicle.create(vehicleBody());
@@ -428,6 +529,17 @@ describe("Feature 2 — Vehicle Management", () => {
 
       const list = await authed(token).get("/api/vehicle/vehicles");
       expect(list.status).toBe(200);
+    });
+
+    it("System admin can read and create vehicles", async () => {
+      const token = await signIn("system_admin");
+
+      const created = await authed(token).post("/api/vehicle/vehicles").send(vehicleBody());
+      expect(created.status).toBe(201);
+
+      const list = await authed(token).get("/api/vehicle/vehicles");
+      expect(list.status).toBe(200);
+      expect(list.body).toHaveLength(1);
     });
 
     it("Unauthenticated visit to the vehicle page redirects to login", async () => {
@@ -686,6 +798,124 @@ describe("Feature 2 — Vehicle Management", () => {
       expect(response.status).toBe(403);
       expect(response.body).toEqual({ message: "Admin role required." });
       expect(await db.mileageLog.count()).toBe(0);
+    });
+  });
+
+  describe("Vehicle status", () => {
+    it("Vehicle status is stored, updated, and shown", async () => {
+      const token = await signIn("admin");
+
+      const created = await authed(token).post("/api/vehicle/vehicles").send(vehicleBody());
+      expect(created.status).toBe(201);
+      expect(created.body.status).toBe("available");
+
+      const blank = await authed(token)
+        .post("/api/vehicle/vehicles")
+        .send(
+          vehicleBody({
+            status: "   ",
+            vin: "1FTFW1E50NFA00008",
+            licensePlateNumber: "OC8008",
+          })
+        );
+      expect(blank.status).toBe(201);
+      expect(blank.body.status).toBe("available");
+
+      const supplied = await authed(token)
+        .post("/api/vehicle/vehicles")
+        .send(
+          vehicleBody({
+            status: " checked_out ",
+            vin: "1FTFW1E50NFA00002",
+            licensePlateNumber: "OC2002",
+          })
+        );
+      expect(supplied.status).toBe(201);
+      expect(supplied.body.status).toBe("checked_out");
+
+      const rejected = await authed(token)
+        .post("/api/vehicle/vehicles")
+        .send(
+          vehicleBody({
+            status: "reserved",
+            vin: "1FTFW1E50NFA00003",
+            licensePlateNumber: "OC3003",
+          })
+        );
+      expect(rejected.status).toBe(400);
+      expect(rejected.body).toEqual({
+        message: "Status must be available, checked_out, in_repair, or out_of_service.",
+      });
+
+      const list = await authed(token).get("/api/vehicle/vehicles");
+      expect(list.status).toBe(200);
+      expect(list.body.find((vehicle) => vehicle.id === supplied.body.id).status).toBe("checked_out");
+
+      const fetched = await authed(token).get(`/api/vehicle/vehicles/${supplied.body.id}`);
+      expect(fetched.status).toBe(200);
+      expect(fetched.body.status).toBe("checked_out");
+
+      const updated = await authed(token)
+        .put(`/api/vehicle/vehicles/${supplied.body.id}`)
+        .send(
+          vehicleBody({
+            status: "in_repair",
+            vin: "1FTFW1E50NFA00002",
+            licensePlateNumber: "OC2002",
+          })
+        );
+      expect(updated.status).toBe(200);
+      expect((await db.vehicle.findByPk(supplied.body.id)).status).toBe("in_repair");
+
+      const preserved = await authed(token)
+        .put(`/api/vehicle/vehicles/${supplied.body.id}`)
+        .send(
+          vehicleBody({
+            color: "Blue",
+            vin: "1FTFW1E50NFA00002",
+            licensePlateNumber: "OC2002",
+          })
+        );
+      expect(preserved.status).toBe(200);
+      const stored = await db.vehicle.findByPk(supplied.body.id);
+      expect(stored.status).toBe("in_repair");
+      expect(stored.color).toBe("Blue");
+    });
+
+    it("Adds status when an existing vehicles table does not have the column", async () => {
+      await db.vehicle.create(vehicleBody());
+      await db.sequelize.getQueryInterface().removeColumn("vehicles", "status");
+
+      await db.backfillVehicleStatuses();
+
+      const columns = await db.sequelize.getQueryInterface().describeTable("vehicles");
+      expect(columns.status.allowNull).toBe(false);
+      const stored = await db.vehicle.findAll();
+      expect(stored).toHaveLength(1);
+      expect(stored[0].status).toBe("available");
+    });
+
+    it("Blank vehicle status is backfilled to available", async () => {
+      const blank = await db.vehicle.create(vehicleBody());
+      const kept = await db.vehicle.create(
+        vehicleBody({
+          vin: "1FTFW1E50NFA00002",
+          licensePlateNumber: "OC2002",
+          status: "out_of_service",
+        })
+      );
+      await db.sequelize.query("UPDATE vehicles SET status = '' WHERE id = :id", {
+        replacements: { id: blank.id },
+      });
+
+      await db.backfillVehicleStatuses();
+
+      expect((await db.vehicle.findByPk(blank.id)).status).toBe("available");
+      expect((await db.vehicle.findByPk(kept.id)).status).toBe("out_of_service");
+
+      const columns = await db.sequelize.getQueryInterface().describeTable("vehicles");
+      expect(columns.status.allowNull).toBe(false);
+      expect(String(columns.status.defaultValue ?? "").replace(/'/g, "")).toBe("available");
     });
   });
 });

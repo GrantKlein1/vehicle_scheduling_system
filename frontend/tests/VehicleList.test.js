@@ -62,7 +62,7 @@ const malibu = {
 let catalog = [];
 const wrappers = [];
 
-function userWithRole(role) {
+function userWithRole(role, extra = {}) {
   return {
     userId: 1,
     email: `${role}@eagles.oc.edu`,
@@ -70,6 +70,7 @@ function userWithRole(role) {
     lName: "Min",
     role,
     token: "session-token",
+    ...extra,
   };
 }
 
@@ -151,8 +152,8 @@ async function mountVehicles() {
   return mounted;
 }
 
-async function mountAppHome(role) {
-  setCurrentUser(userWithRole(role));
+async function mountAppHome(role, extra = {}) {
+  setCurrentUser(userWithRole(role, extra));
   await router.push({ name: "home" });
   await router.isReady();
   const mounted = await mountWithPlugins(App, {
@@ -197,8 +198,8 @@ describe("Feature 2 — Vehicle Management", () => {
   });
 
   describe("US-2.1 — View Vehicle List Page", () => {
-    it("Signed-in admin navigates to the vehicle page", async () => {
-      const { wrapper } = await mountAppHome("admin");
+    it("Signed-in system admin navigates to the vehicle page", async () => {
+      const { wrapper } = await mountAppHome("system_admin");
 
       await clickControl("Vehicle");
 
@@ -216,10 +217,20 @@ describe("Feature 2 — Vehicle Management", () => {
       expect(wrapper.text()).toContain("Vehicles");
       expect(pageText()).not.toContain("Add Vehicle");
     });
+
+    it("Signed-in area admin navigates to the vehicle page", async () => {
+      const { wrapper } = await mountAppHome("area_admin", { areaId: 5, areaName: "Athletics" });
+
+      await clickControl("Vehicle");
+
+      expect(router.currentRoute.value.path).toBe("/vehicle");
+      expect(wrapper.text()).toContain("Vehicles");
+      expect(pageText()).toContain("Add Vehicle");
+    });
   });
 
   describe("US-2.2 — Create Vehicle", () => {
-    it("Signed-in admin creates a new vehicle", async () => {
+    it("Signed-in system admin creates a new vehicle", async () => {
       setCurrentUser(userWithRole("admin"));
       createVehicle.mockImplementation(async (body) => {
         const saved = {
@@ -328,7 +339,7 @@ describe("Feature 2 — Vehicle Management", () => {
       await setLabeled(wrapper, "License Plate Number", "OC-1001");
       await clickDialogButton("Add Vehicle");
 
-      expect(pageText()).toContain("License Plate Number must be 2 to 8 letters or digits.");
+      expect(pageText()).toContain("Use 2 to 8 letters or numbers. Spaces and symbols are not allowed.");
       expect(createVehicle).not.toHaveBeenCalled();
     });
 
@@ -370,7 +381,7 @@ describe("Feature 2 — Vehicle Management", () => {
   });
 
   describe("US-2.3 — Read Vehicle Catalog", () => {
-    it("Signed-in admin views the vehicle catalog", async () => {
+    it("Signed-in system admin views the vehicle catalog", async () => {
       setCurrentUser(userWithRole("admin"));
       catalog = [malibu, ford];
 
@@ -405,11 +416,285 @@ describe("Feature 2 — Vehicle Management", () => {
       expect(pageText()).toContain("15,000 mi");
       expect(pageText()).toContain("Oil change");
     });
+
+    it("Vehicle status is shown on the list, detail, and edit view", async () => {
+      setCurrentUser(userWithRole("admin"));
+      catalog = [
+        { ...ford, status: "checked_out" },
+        { ...malibu, status: "in_repair" },
+      ];
+      updateVehicle.mockResolvedValue({ data: { message: "Vehicle was updated successfully." } });
+      const { wrapper } = await mountVehicles();
+
+      expect(pageText()).toContain("Checked Out");
+      expect(pageText()).toContain("In Repair");
+      expect(document.querySelectorAll('[aria-label="Status: Checked Out"]').length).toBeGreaterThan(0);
+      expect(document.querySelectorAll('[aria-label="Status: In Repair"]').length).toBeGreaterThan(0);
+
+      const search = labeled(wrapper, "VTextField", "Search vehicles");
+      await search.find("input").setValue("out of service");
+      await flushPromises();
+      expect(pageText()).toContain("No vehicles match your search.");
+
+      await search.find("input").setValue("checked out");
+      await flushPromises();
+      expect(pageText()).toContain("F-150");
+      expect(pageText()).not.toContain("Malibu");
+
+      await search.find("input").setValue("");
+      await flushPromises();
+      await clickControl("Edit vehicle");
+      expect(pageText()).toContain("Edit Vehicle");
+      expect(pageText()).toContain("Checked Out");
+      expect(labeled(wrapper, "VSelect", "Status")).toBeUndefined();
+
+      await setLabeled(wrapper, "Color", "Blue");
+      await clickDialogButton("Update Vehicle");
+      expect(updateVehicle).toHaveBeenCalledWith(
+        ford.id,
+        expect.not.objectContaining({ status: expect.anything() })
+      );
+    });
+
+    it("Sorts by color and year and filters by status and type", async () => {
+      setCurrentUser(userWithRole("admin"));
+      const fordF150 = {
+        ...ford,
+        id: 1,
+        year: 2018,
+        color: "White",
+        category: "Truck",
+        status: "available",
+        vin: "1FTFW1E50NFA01001",
+        licensePlateNumber: "OC1101",
+      };
+      const chevyMalibu = {
+        ...malibu,
+        id: 2,
+        year: 2024,
+        color: "Black",
+        category: "Car",
+        status: "in_repair",
+        vin: "1G1ZD5ST5NF010002",
+        licensePlateNumber: "OC4104",
+      };
+      const hondaOdyssey = {
+        ...ford,
+        id: 3,
+        make: "Honda",
+        model: "Odyssey",
+        year: 2020,
+        color: "Red",
+        category: "Van",
+        status: "checked_out",
+        vin: "5FNRL5H64LB010003",
+        licensePlateNumber: "OC5105",
+      };
+      catalog = [fordF150, chevyMalibu, hondaOdyssey];
+
+      function listModelOrder() {
+        return [...document.querySelectorAll(".vehicle-list-item")].map((node) => {
+          const text = node.textContent;
+          if (text.includes("F-150")) {
+            return "F-150";
+          }
+          if (text.includes("Malibu")) {
+            return "Malibu";
+          }
+          if (text.includes("Odyssey")) {
+            return "Odyssey";
+          }
+          throw new Error(`Unexpected vehicle list item: ${text}`);
+        });
+      }
+
+      async function clickSortChip(wrapper, label) {
+        const wrapperChip = wrapper
+          .findAll(".v-chip")
+          .find((chip) => chip.text().trim() === label);
+        if (wrapperChip) {
+          await wrapperChip.trigger("click");
+          await flushPromises();
+          return;
+        }
+
+        const chip = [...document.querySelectorAll(".vehicle-sort .v-chip")].find(
+          (node) => node.textContent.trim() === label
+        );
+        if (!chip) {
+          throw new Error(`Missing sort chip ${label}`);
+        }
+        chip.click();
+        await flushPromises();
+      }
+
+      async function clickReverseSort() {
+        const button = document.querySelector(".vehicle-sort-direction");
+        if (!button) {
+          throw new Error("Missing reverse sort button");
+        }
+        button.click();
+        await flushPromises();
+      }
+
+      async function clickFilterOption(groupClass, label) {
+        const chip = [...document.querySelectorAll(`.${groupClass} .v-chip`)].find(
+          (node) => node.textContent.trim() === label
+        );
+        if (!chip) {
+          throw new Error(`Missing ${label} in ${groupClass}`);
+        }
+        chip.click();
+        await flushPromises();
+      }
+
+      function filterLabels(groupClass) {
+        return [...document.querySelectorAll(`.${groupClass} .v-chip`)].map((node) =>
+          node.textContent.trim()
+        );
+      }
+
+      const { wrapper } = await mountVehicles();
+
+      expect(listModelOrder()).toEqual(["F-150", "Malibu", "Odyssey"]);
+
+      await clickSortChip(wrapper, "Year");
+      expect(listModelOrder()).toEqual(["Malibu", "Odyssey", "F-150"]);
+
+      await clickReverseSort();
+      expect(listModelOrder()).toEqual(["F-150", "Odyssey", "Malibu"]);
+
+      await clickSortChip(wrapper, "Year");
+      expect(listModelOrder()).toEqual(["F-150", "Malibu", "Odyssey"]);
+
+      await clickSortChip(wrapper, "Color");
+      expect(listModelOrder()).toEqual(["Malibu", "Odyssey", "F-150"]);
+
+      await clickSortChip(wrapper, "Color");
+      expect(listModelOrder()).toEqual(["F-150", "Malibu", "Odyssey"]);
+
+      await clickSortChip(wrapper, "Status");
+      expect(filterLabels("vehicle-status-filter")).toEqual([
+        "Available",
+        "Checked Out",
+        "In Repair",
+        "Out of Service",
+      ]);
+      expect(listModelOrder()).toEqual(["F-150", "Malibu", "Odyssey"]);
+
+      await clickFilterOption("vehicle-status-filter", "Available");
+      expect(listModelOrder()).toEqual(["F-150"]);
+
+      await clickFilterOption("vehicle-status-filter", "Checked Out");
+      expect(listModelOrder()).toEqual(["F-150", "Odyssey"]);
+
+      await clickSortChip(wrapper, "Status");
+      expect(document.querySelector(".vehicle-status-filter")).toBeNull();
+      expect(listModelOrder()).toEqual(["F-150", "Malibu", "Odyssey"]);
+
+      await clickSortChip(wrapper, "Type");
+      expect(filterLabels("vehicle-type-filter")).toEqual(["Golf Cart", "Truck", "Car", "Van"]);
+
+      await clickFilterOption("vehicle-type-filter", "Van");
+      expect(listModelOrder()).toEqual(["Odyssey"]);
+
+      await clickFilterOption("vehicle-type-filter", "Truck");
+      expect(listModelOrder()).toEqual(["F-150", "Odyssey"]);
+
+      await clickSortChip(wrapper, "Status");
+      await clickFilterOption("vehicle-status-filter", "Available");
+      expect(listModelOrder()).toEqual(["F-150"]);
+    });
+
+    it("Clear filters resets search, status, and type", async () => {
+      setCurrentUser(userWithRole("admin"));
+      const fordF150 = {
+        ...ford,
+        id: 1,
+        category: "Truck",
+        status: "available",
+        licensePlateNumber: "OC1101",
+      };
+      const chevyMalibu = {
+        ...malibu,
+        id: 2,
+        category: "Car",
+        status: "in_repair",
+        licensePlateNumber: "OC4104",
+      };
+      catalog = [fordF150, chevyMalibu];
+
+      function listModelOrder() {
+        return [...document.querySelectorAll(".vehicle-list-item")].map((node) => {
+          if (node.textContent.includes("F-150")) {
+            return "F-150";
+          }
+          if (node.textContent.includes("Malibu")) {
+            return "Malibu";
+          }
+          throw new Error(`Unexpected vehicle list item: ${node.textContent}`);
+        });
+      }
+
+      async function clickChip(groupClass, label) {
+        const chip = [...document.querySelectorAll(`.${groupClass} .v-chip`)].find(
+          (node) => node.textContent.trim() === label
+        );
+        if (!chip) {
+          throw new Error(`Missing ${label} in ${groupClass}`);
+        }
+        chip.click();
+        await flushPromises();
+      }
+
+      const { wrapper } = await mountVehicles();
+      const search = labeled(wrapper, "VTextField", "Search vehicles");
+      await search.find("input").setValue("F-150");
+      await flushPromises();
+      expect(listModelOrder()).toEqual(["F-150"]);
+
+      const clearButton = wrapper
+        .findAll("button")
+        .find((button) => button.text().trim() === "Clear filters");
+      expect(clearButton.attributes("disabled")).toBeUndefined();
+      await clearButton.trigger("click");
+      await flushPromises();
+      expect(listModelOrder()).toEqual(["F-150", "Malibu"]);
+      expect(search.find("input").element.value).toBe("");
+
+      await clickChip("vehicle-panel", "Status");
+      await clickChip("vehicle-status-filter", "Available");
+      await clickChip("vehicle-panel", "Type");
+      await clickChip("vehicle-type-filter", "Truck");
+      expect(listModelOrder()).toEqual(["F-150"]);
+
+      const clearAgain = wrapper
+        .findAll("button")
+        .find((button) => button.text().trim() === "Clear filters");
+      await clearAgain.trigger("click");
+      await flushPromises();
+
+      expect(document.querySelector(".vehicle-status-filter")).toBeNull();
+      expect(document.querySelector(".vehicle-type-filter")).toBeNull();
+      expect(listModelOrder()).toEqual(["F-150", "Malibu"]);
+      expect(clearAgain.attributes("disabled")).toBeDefined();
+    });
   });
 
   describe("US-2.4 — Row Action Icons", () => {
-    it("Row action buttons visible for admin", async () => {
-      setCurrentUser(userWithRole("admin"));
+    it("Row action buttons visible for a system admin", async () => {
+      setCurrentUser(userWithRole("system_admin"));
+      catalog = [ford];
+      await mountVehicles();
+
+      expect(document.querySelectorAll('[aria-label="Edit vehicle"]')).toHaveLength(1);
+      expect(document.querySelectorAll('[aria-label="Delete vehicle"]')).toHaveLength(1);
+      expect(document.querySelectorAll('[aria-label="Log mileage"]')).toHaveLength(1);
+      expect(document.querySelectorAll('[aria-label="Log service"]')).toHaveLength(1);
+    });
+
+    it("Area admin row shows edit and delete", async () => {
+      setCurrentUser(userWithRole("area_admin", { areaId: 5, areaName: "Athletics" }));
       catalog = [ford];
       await mountVehicles();
 
@@ -432,7 +717,7 @@ describe("Feature 2 — Vehicle Management", () => {
   });
 
   describe("US-2.5 — Edit Vehicle", () => {
-    it("Signed-in admin updates vehicle details", async () => {
+    it("Signed-in system admin updates vehicle details", async () => {
       setCurrentUser(userWithRole("admin"));
       catalog = [{ ...ford, color: "White" }];
       updateVehicle.mockImplementation(async (_id, body) => {
@@ -452,7 +737,7 @@ describe("Feature 2 — Vehicle Management", () => {
   });
 
   describe("US-2.6 — Delete Vehicle", () => {
-    it("Signed-in admin deletes a vehicle with confirmation", async () => {
+    it("Signed-in system admin deletes a vehicle with confirmation", async () => {
       setCurrentUser(userWithRole("admin"));
       catalog = [ford];
       deleteVehicle.mockImplementation(async () => {

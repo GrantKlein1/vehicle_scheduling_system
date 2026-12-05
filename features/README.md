@@ -18,6 +18,12 @@ No application code may be written unless it maps to a requirement in one of the
 |----|------|--------|------------|
 | 1 | [feature-1-user-auth.md](./feature-1-user-auth.md) | `feature/1-user-auth` | — |
 | 2 | [feature-2-vehicle-management.md](./feature-2-vehicle-management.md) | `feature/2-vehicle-management` | Feature 1 |
+| 3 | [feature-3-driver-management.md](./feature-3-driver-management.md) | `feature/3-driver-management` | Feature 1 |
+| 4 | [feature-4-destination-management.md](./feature-4-destination-management.md) | `feature/4-destination-management` | Feature 1 |
+| 5 | [feature-5-area-management.md](./feature-5-area-management.md) | `feature/5-area-management` | Feature 1 |
+| 6 | [feature-6-reservation-management.md](./feature-6-reservation-management.md) | `feature/6-reservation-management` | Features 1, 2, 3, 4, 5 |
+| 7 | [feature-7-email-management.md](./feature-7-email-management.md) | `feature/7-email-management` | Feature 1, 6 |
+| 9 | [feature-9-ai-assistant.md](./feature-9-ai-assistant.md) | `feature/9-ai-assistant` | Feature 1, 2, 3, 4, 5, 6, |
 
 New features: follow [framework.md](./framework.md#feature-spec-template) — **Status**, **Input**, **FR-00N**, **SC-00N**, **Key Entities**, Gherkin, **Agent implementation request**, **Definition of Done**.
 

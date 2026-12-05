@@ -14,6 +14,22 @@ export async function createTestRouter(initialPath = "/") {
       { path: "/login", name: "login", component: { template: "<div>Login</div>" } },
       { path: "/vehicle", name: "vehicles", component: { template: "<div>Vehicles</div>" } },
       { path: "/admin", name: "admin", component: { template: "<div>Admin</div>" } },
+      { path: "/driver", name: "drivers", component: { template: "<div>Drivers</div>" } },
+      {
+        path: "/destination",
+        name: "destinations",
+        component: { template: "<div>Destinations</div>" },
+      },
+      {
+        path: "/area",
+        name: "areas",
+        component: { template: "<div>Areas</div>" },
+      },
+      {
+        path: "/reservations",
+        name: "reservations",
+        component: { template: "<div>Reservations</div>" },
+      },
     ],
   });
 

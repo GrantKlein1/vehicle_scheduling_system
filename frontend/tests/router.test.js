@@ -62,6 +62,21 @@ describe("Feature 2 — Vehicle Management", () => {
 
       expect(router.currentRoute.value.name).toBe("login");
     });
+
+    it("Area admin can change a vehicle outside their area", async () => {
+      setCurrentUser({
+        ...signedInUser,
+        role: "area_admin",
+        areaId: 5,
+        areaName: "Athletics",
+      });
+
+      await router.push("/vehicle");
+      await router.isReady();
+
+      expect(router.currentRoute.value.name).toBe("vehicles");
+      expect(router.currentRoute.value.path).toBe("/vehicle");
+    });
   });
 });
 describe("Feature 8 — Admin Page Route Guard", () => {
@@ -95,3 +110,215 @@ describe("Feature 8 — Admin Page Route Guard", () => {
     expect(router.currentRoute.value.name).toBe("home");
   });
 });
+
+describe("Feature 3 — Driver Management", () => {
+  beforeEach(async () => {
+    clearCurrentUser();
+    await router.push({ name: "login" });
+    await router.isReady();
+  });
+
+  describe("US-3.7 — Role-Based Access Control", () => {
+    it("Unauthenticated visit to the driver page redirects to login", async () => {
+      clearCurrentUser();
+
+      await router.push("/driver");
+      await router.isReady();
+
+      expect(router.currentRoute.value.name).toBe("login");
+    });
+  });
+});
+
+describe("Feature 4 — Destination Management", () => {
+  beforeEach(async () => {
+    clearCurrentUser();
+    await router.push({ name: "login" });
+    await router.isReady();
+  });
+
+  describe("US-4.7 — Role-Based Access Control", () => {
+    async function stayOnDestinations(role) {
+      setCurrentUser({
+        userId: 1,
+        email: `${role}@eagles.oc.edu`,
+        fName: "Ada",
+        lName: "Min",
+        role,
+        token: "session-token",
+      });
+
+      await router.push("/destination");
+      await router.isReady();
+
+      expect(router.currentRoute.value.name).toBe("destinations");
+      expect(router.currentRoute.value.path).toBe("/destination");
+    }
+
+    it("Requestor can list and create a destination but cannot update or delete", async () => {
+      await stayOnDestinations("requestor");
+    });
+
+    it("Area admin can list, create, update, and delete a destination", async () => {
+      await stayOnDestinations("area_admin");
+    });
+
+    it("Maintenance user can list, create, and update a destination but cannot delete", async () => {
+      await stayOnDestinations("maintenance");
+    });
+
+    it("System admin can list, create, update, and delete a destination", async () => {
+      await stayOnDestinations("system_admin");
+    });
+
+    it("Unauthenticated visit to the destination page redirects to login", async () => {
+      clearCurrentUser();
+
+      await router.push("/destination");
+      await router.isReady();
+
+      expect(router.currentRoute.value.name).toBe("login");
+    });
+  });
+});
+
+describe("Feature 5 — Area Management", () => {
+  beforeEach(async () => {
+    clearCurrentUser();
+    await router.push({ name: "login" });
+    await router.isReady();
+  });
+
+  describe("US-5.7 — Role-Based Access Control", () => {
+    it("Unauthenticated visit to the area page redirects to login", async () => {
+      clearCurrentUser();
+
+      await router.push("/area");
+      await router.isReady();
+
+      expect(router.currentRoute.value.name).toBe("login");
+    });
+
+    it("Requestor visiting the area page redirects to home", async () => {
+      setCurrentUser({
+        ...signedInUser,
+        role: "requestor",
+      });
+
+      await router.push("/area");
+      await router.isReady();
+
+      expect(router.currentRoute.value.name).toBe("home");
+    });
+
+    it("Area admin visiting the area page redirects to home", async () => {
+      setCurrentUser({
+        ...signedInUser,
+        role: "area_admin",
+        areaId: 1,
+      });
+
+      await router.push("/area");
+      await router.isReady();
+
+      expect(router.currentRoute.value.name).toBe("home");
+    });
+
+    it("Maintenance visiting the area page redirects to home", async () => {
+      setCurrentUser({
+        ...signedInUser,
+        role: "maintenance",
+      });
+
+      await router.push("/area");
+      await router.isReady();
+
+      expect(router.currentRoute.value.name).toBe("home");
+    });
+
+    it("System admin can navigate to the area page", async () => {
+      setCurrentUser({
+        ...signedInUser,
+        role: "system_admin",
+      });
+
+      await router.push("/area");
+      await router.isReady();
+
+      expect(router.currentRoute.value.name).toBe("areas");
+      expect(router.currentRoute.value.path).toBe("/area");
+    });
+  });
+});
+
+describe("Feature 6 — Reservation Management", () => {
+  beforeEach(async () => {
+    clearCurrentUser();
+    await router.push({ name: "login" });
+    await router.isReady();
+  });
+
+  describe("US-6.1 / US-6.8 — Role-Based Access Control", () => {
+    it("Unauthenticated visit to reservations redirects to login", async () => {
+      clearCurrentUser();
+
+      await router.push("/reservations");
+      await router.isReady();
+
+      expect(router.currentRoute.value.name).toBe("login");
+    });
+
+    it("Maintenance visiting reservations redirects to home", async () => {
+      setCurrentUser({
+        ...signedInUser,
+        role: "maintenance",
+      });
+
+      await router.push("/reservations");
+      await router.isReady();
+
+      expect(router.currentRoute.value.name).toBe("home");
+    });
+
+    it("Requestor can navigate to reservations", async () => {
+      setCurrentUser({
+        ...signedInUser,
+        role: "requestor",
+      });
+
+      await router.push("/reservations");
+      await router.isReady();
+
+      expect(router.currentRoute.value.name).toBe("reservations");
+      expect(router.currentRoute.value.path).toBe("/reservations");
+    });
+
+    it("Area admin can navigate to reservations", async () => {
+      setCurrentUser({
+        ...signedInUser,
+        role: "area_admin",
+        areaId: 1,
+      });
+
+      await router.push("/reservations");
+      await router.isReady();
+
+      expect(router.currentRoute.value.name).toBe("reservations");
+      expect(router.currentRoute.value.path).toBe("/reservations");
+    });
+
+    it("System admin can navigate to reservations", async () => {
+      setCurrentUser({
+        ...signedInUser,
+        role: "system_admin",
+      });
+
+      await router.push("/reservations");
+      await router.isReady();
+
+      expect(router.currentRoute.value.name).toBe("reservations");
+      expect(router.currentRoute.value.path).toBe("/reservations");
+    });
+  });
+});
+

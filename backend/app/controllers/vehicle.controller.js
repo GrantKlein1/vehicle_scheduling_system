@@ -1,6 +1,8 @@
+import { canonicalVehicleColor } from "../config/vehicleColors.js";
 import db from "../models/index.js";
+import { DEFAULT_VEHICLE_STATUS, VEHICLE_STATUSES } from "../models/vehicle.model.js";
 
-const CATEGORIES = ["Golf Cart", "Truck", "Car", "Van"];
+export const CATEGORIES = ["Golf Cart", "Truck", "Car", "Van"];
 const AREAS = ["Athletics", "Support Central", "Maintenance"];
 const SERVICE_LIMIT = 80;
 const COMMENT_LIMIT = 500;
@@ -42,7 +44,30 @@ function localToday() {
   return `${now.getFullYear()}-${month}-${day}`;
 }
 
-function validateVehicle(body) {
+function statusErrorMessage() {
+  const last = VEHICLE_STATUSES[VEHICLE_STATUSES.length - 1];
+  const head = VEHICLE_STATUSES.slice(0, -1).join(", ");
+  return `Status must be ${head}, or ${last}.`;
+}
+
+function validateStatus(value) {
+  if (value === undefined || value === null) {
+    return { omitted: true };
+  }
+  if (typeof value !== "string") {
+    return { error: statusErrorMessage() };
+  }
+  const status = value.trim();
+  if (!status) {
+    return { omitted: true };
+  }
+  if (!VEHICLE_STATUSES.includes(status)) {
+    return { error: statusErrorMessage() };
+  }
+  return { value: status };
+}
+
+function validateVehicle(body, { currentStatus } = {}) {
   const category = trimmedString(body?.category);
   if (!category) {
     return { error: "Category cannot be empty." };
@@ -91,12 +116,18 @@ function validateVehicle(body) {
     return { error: "Date cannot be in the future." };
   }
 
-  const color = trimmedString(body?.color);
-  if (!color) {
+  const colorText = trimmedString(body?.color);
+  if (!colorText) {
     return { error: "Color cannot be empty." };
   }
-  if (color.length > 30) {
+  if (colorText.length > 30) {
     return { error: "Color cannot exceed 30 characters." };
+  }
+  const color = canonicalVehicleColor(colorText);
+  if (!color) {
+    return {
+      error: "Color must be a recognized color such as White, Black, Silver, Gray, Red, Blue, or Green.",
+    };
   }
 
   if (!isIntegerInRange(body?.passengerCapacity, 1, 15)) {
@@ -106,12 +137,12 @@ function validateVehicle(body) {
   let licensePlateNumber = null;
   let licensePlateExpirationMonth = null;
   if (!isGolfCart) {
-    licensePlateNumber = trimmedString(body?.licensePlateNumber);
+    licensePlateNumber = trimmedString(body?.licensePlateNumber).toUpperCase();
     if (!licensePlateNumber) {
       return { error: "License Plate Number cannot be empty." };
     }
     if (!PLATE_PATTERN.test(licensePlateNumber)) {
-      return { error: "License Plate Number must be 2 to 8 letters or digits." };
+      return { error: "Use 2 to 8 letters or numbers. Spaces and symbols are not allowed." };
     }
 
     if (!isIntegerInRange(body?.licensePlateExpirationMonth, 1, 12)) {
@@ -128,6 +159,11 @@ function validateVehicle(body) {
     return { error: "Area Assigned must be Athletics, Support Central, or Maintenance." };
   }
 
+  const status = validateStatus(body?.status);
+  if (status.error) {
+    return status;
+  }
+
   return {
     value: {
       category,
@@ -141,6 +177,7 @@ function validateVehicle(body) {
       licensePlateNumber,
       licensePlateExpirationMonth,
       areaAssigned,
+      status: status.omitted ? currentStatus || DEFAULT_VEHICLE_STATUS : status.value,
     },
   };
 }
@@ -235,6 +272,7 @@ function vehicleJson(vehicle) {
     licensePlateNumber: row.licensePlateNumber,
     licensePlateExpirationMonth: row.licensePlateExpirationMonth,
     areaAssigned: row.areaAssigned,
+    status: row.status ?? DEFAULT_VEHICLE_STATUS,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
   };
@@ -383,7 +421,7 @@ export async function updateVehicle(req, res) {
     return notFound(res, req.params.vehicleId);
   }
 
-  const validated = validateVehicle(req.body);
+  const validated = validateVehicle(req.body, { currentStatus: vehicle.status });
   if (validated.error) {
     return res.status(400).json({ message: validated.error });
   }
