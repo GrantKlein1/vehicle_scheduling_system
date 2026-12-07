@@ -80,15 +80,18 @@ describe("Admin types", () => {
       await db.migrateLegacyAdmins();
       expect(await db.user.count({ where: { role: "admin" } })).toBe(0);
 
-      await db.prepareAdminTypes();
-      const seededAdmin = await db.user.findOne({ where: { email: "admin@eagles.oc.edu" } });
-      expect(seededAdmin.role).toBe("system_admin");
-      expect(seededAdmin.fName).toBe("Admin");
-      expect(await db.user.count({ where: { email: "admin@eagles.oc.edu" } })).toBe(1);
+      await db.user.create({
+        email: "maint@eagles.oc.edu",
+        fName: "Maintenance",
+        lName: "User",
+        role: "maintenance",
+        googleSub: "google-sub-maint",
+      });
 
-      const maintenance = await db.user.findOne({ where: { email: "maint@eagles.oc.edu" } });
-      expect(maintenance.role).toBe("maintenance");
-      expect(maintenance.areaId).toBeNull();
+      await db.prepareAdminTypes();
+      expect(await db.user.findOne({ where: { email: "admin@eagles.oc.edu" } })).toBeNull();
+      expect(await db.user.findOne({ where: { email: "maint@eagles.oc.edu" } })).toBeNull();
+      expect(await db.user.findOne({ where: { email: "second-admin@eagles.oc.edu" } })).not.toBeNull();
 
       const areas = await db.area.findAll({ order: [["name", "ASC"]] });
       expect(areas.map((area) => area.name)).toEqual([
@@ -100,7 +103,7 @@ describe("Admin types", () => {
 
       await db.prepareAdminTypes();
       expect(await db.area.count()).toBe(4);
-      expect(await db.user.count()).toBe(3);
+      expect(await db.user.count()).toBe(1);
     });
 
     it("adds the area table and areaId column when an existing database is missing them", async () => {

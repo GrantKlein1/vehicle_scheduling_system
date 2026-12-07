@@ -222,7 +222,7 @@ A non-area-admin role is stored with `areaId` null and `areaName` null even when
 ### [View: Users] — route name `users`, path `/users`
 
 - **Access:** system admin (including legacy `admin`) and area admin. No session redirects to `/login`. A `maintenance` user is sent to `/management`. A `requestor` is sent to `/reservations`.
-- Page title **Users**. Body: **Change a person's role and area. A system admin can also delete a user. Accounts are created when someone signs in with an OC Google account.**
+- Page title **Users**. The title has no introductory sentence under it.
 - No **Add** button. **Delete user** is an icon button shown only to a system admin, and not on that person's own row.
 - A failed load shows `<v-alert type="error">` with the API message, or **Failed to load users.**
 - An empty list shows **No users yet.**

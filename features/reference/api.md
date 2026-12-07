@@ -74,7 +74,7 @@ API health stays on `/api/health`. Authentication routes are mounted at `/vehicl
 
 A `role` field in the body is ignored. The stored user row decides `role`.
 
-**201** when the Google account creates a new `requestor`. **200** when an existing user signs in, including the first Google sign-in for a seeded `system_admin` or `maintenance` user. A stored legacy `admin` is saved as `system_admin` on that sign-in and the response role is `system_admin`.
+**201** when the Google account creates a new `requestor`. **200** when an existing user signs in. A stored legacy `admin` is saved as `system_admin` on that sign-in and the response role is `system_admin`.
 
 ```json
 {

@@ -20,12 +20,7 @@ Sequelize model names: `user` → table `users`, `session` → table `sessions`,
 
 Introduced in Feature 1. `areaId`, `system_admin`, and `area_admin` extend the original `admin` role.
 
-Startup seed inserts these rows only when the email is not already present. It does not change an existing row.
-
-| email | fName | lName | role | googleSub | areaId |
-|-------|-------|-------|------|-----------|--------|
-| `admin@eagles.oc.edu` | Admin | User | `system_admin` | null | null |
-| `maint@eagles.oc.edu` | Maintenance | User | `maintenance` | null | null |
+Startup does not insert users. `db.prepareAdminTypes()` removes `admin@eagles.oc.edu` and `maint@eagles.oc.edu` when those rows exist. `admin@eagles.oc.edu` stays when that person is the only system admin.
 
 `db.prepareAdminTypes()` runs after sync, outside tests:
 
@@ -33,7 +28,7 @@ Startup seed inserts these rows only when the email is not already present. It d
 2. Ensure `areas.logo`, `areas.notificationEmail`, `areas.createdAt`, and `areas.updatedAt` exist.
 3. Set `role` to `system_admin` and `areaId` to null where `role` is `admin`.
 4. Insert the placeholder areas below when the name is missing.
-5. Insert the two users above when the email is missing.
+5. Remove `admin@eagles.oc.edu` and `maint@eagles.oc.edu`.
 
 ### `areas`
 

@@ -270,10 +270,7 @@ onMounted(async () => {
   <v-container class="py-8">
     <div class="d-flex align-center mb-4">
       <div>
-        <h1 class="text-h4">Users</h1>
-        <p class="text-body-2 mb-0">
-          Change a person's role and area. A system admin can also delete a user. Accounts are created when someone signs in with an OC Google account.
-        </p>
+        <h1 class="text-h4 mb-0">Users</h1>
       </div>
     </div>
 

@@ -113,24 +113,7 @@ db.vehicle.hasMany(db.serviceLog, {
 });
 db.serviceLog.belongsTo(db.vehicle, { foreignKey: "vehicleId" });
 
-const SEEDED_ROLE_USERS = [
-  {
-    email: "admin@eagles.oc.edu",
-    fName: "Admin",
-    lName: "User",
-    role: ROLES.SYSTEM_ADMIN,
-    googleSub: null,
-    areaId: null,
-  },
-  {
-    email: "maint@eagles.oc.edu",
-    fName: "Maintenance",
-    lName: "User",
-    role: ROLES.MAINTENANCE,
-    googleSub: null,
-    areaId: null,
-  },
-];
+const REMOVED_SEEDED_USERS = ["admin@eagles.oc.edu", "maint@eagles.oc.edu"];
 
 db.seedAreas = async () => {
   for (const name of SEEDED_AREAS) {
@@ -141,13 +124,28 @@ db.seedAreas = async () => {
   }
 };
 
-db.seedRoleUsers = async () => {
-  for (const seed of SEEDED_ROLE_USERS) {
-    const existing = await db.user.findOne({ where: { email: seed.email } });
-    if (!existing) {
-      await db.user.create(seed);
+db.removeSeededRoleUsers = async () => {
+  const users = await db.user.findAll({
+    where: { email: { [Sequelize.Op.in]: REMOVED_SEEDED_USERS } },
+  });
+
+  let removed = 0;
+  for (const user of users) {
+    if (user.role === ROLES.SYSTEM_ADMIN || user.role === ROLES.LEGACY_ADMIN) {
+      const adminCount = await db.user.count({
+        where: { role: { [Sequelize.Op.in]: [ROLES.SYSTEM_ADMIN, ROLES.LEGACY_ADMIN] } },
+      });
+      if (adminCount <= 1) {
+        logger.info(`Left ${user.email} in place because they are the only system admin.`);
+        continue;
+      }
     }
+
+    await db.serviceRequest.update({ closedById: null }, { where: { closedById: user.id } });
+    await user.destroy();
+    removed += 1;
   }
+  return removed;
 };
 
 function tableNameList(tables) {
@@ -250,13 +248,13 @@ db.clearStrayAreaAssignments = async () => {
   return count;
 };
 
-/** Schema, legacy admin rewrite, area placeholders, then role seed. */
+/** Schema, legacy admin rewrite, area placeholders, then removal of placeholder users. */
 db.prepareAdminTypes = async () => {
   await db.ensureAdminTypeSchema();
   await db.migrateLegacyAdmins();
   await db.clearStrayAreaAssignments();
   await db.seedAreas();
-  await db.seedRoleUsers();
+  await db.removeSeededRoleUsers();
 };
 
 export default db;

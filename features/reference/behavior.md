@@ -19,12 +19,12 @@ They do **not** authorize new scope — implement only from `features/feature-*.
 | Only an `@eagles.oc.edu` Google account can finish sign-in | `verifyGoogleCredential` rejects other emails with `401` | Feature 1 |
 | Sign-in finds a user by `googleSub`, then by email | `POST /vehicle-t4/login` | Feature 1 |
 | No matching user creates a `requestor` and returns `201` | Login controller | Feature 1 |
-| An existing user, including a seeded system admin or maintenance user, is reused and returns `200` | Login controller | Feature 1 |
+| An existing user is reused and returns `200` | Login controller | Feature 1 |
 | A null `googleSub` is set from the Google credential; an existing `googleSub` is left in place | Login controller | Feature 1 |
 | `fName` and `lName` are updated from the Google profile on every successful sign-in | Login controller | Feature 1 |
 | Email is set from Google only for a new user. An existing email is not replaced | Login controller | Feature 1 |
 | A client-supplied `role`, `areaId`, or `areaName` is ignored. Sign-in does not change `role` except the legacy rewrite below | Login controller writes `requestor` and `areaId` null only on create | Feature 1 |
-| Seeded `admin@eagles.oc.edu` (`system_admin`) and `maint@eagles.oc.edu` are inserted when missing. Existing rows are left as they are | `db.prepareAdminTypes()` after sync, outside tests | Feature 1 |
+| Placeholder users `admin@eagles.oc.edu` and `maint@eagles.oc.edu` are removed on startup. `admin@eagles.oc.edu` stays when that person is the only system admin | `db.removeSeededRoleUsers()` inside `prepareAdminTypes` | Feature 1 |
 | Placeholder areas `Athletics`, `Support Central`, and `Maintenance` are inserted when the name is missing | `db.seedAreas()` inside `prepareAdminTypes` | Admin types |
 | A stored `role` of `admin` becomes `system_admin` with `areaId` null | `migrateLegacyAdmins` on startup, and again on that user's next sign-in | Admin types |
 | `system_admin` has the access the old `admin` role had. `area_admin` is assigned to one existing area and is not a full-access admin | `isSystemAdmin`, `isAnyAdmin`, `canAccessArea` | Admin types |
