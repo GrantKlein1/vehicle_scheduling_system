@@ -1,4 +1,5 @@
 import { canonicalVehicleColor } from "../config/vehicleColors.js";
+import { canAccessArea, isAreaAdmin } from "../authorization/roles.js";
 import db from "../models/index.js";
 import { DEFAULT_VEHICLE_STATUS, VEHICLE_STATUSES } from "../models/vehicle.model.js";
 
@@ -227,7 +228,7 @@ function validateComments(value) {
   return { value: comments };
 }
 
-function validateService(body) {
+export function validateService(body) {
   const dated = validateLogDate(body?.entryDate);
   if (dated.error) {
     return dated;
@@ -531,4 +532,23 @@ export async function updateServiceComment(req, res) {
 
   await log.update({ comments: comments.value });
   return res.status(200).json(serviceJson(log));
+}
+
+export async function updateVehicleStatus(req, res) {
+  const vehicle = await findVehicle(req.params.vehicleId);
+  if (!vehicle) {
+    return notFound(res, req.params.vehicleId);
+  }
+
+  if (isAreaAdmin(req.user) && !canAccessArea(req.user, vehicle.areaAssigned)) {
+    return res.status(403).json({ message: "You do not have access to this area." });
+  }
+
+  const status = validateStatus(req.body?.status);
+  if (status.error || status.omitted) {
+    return res.status(400).json({ message: status.error || statusErrorMessage() });
+  }
+
+  await vehicle.update({ status: status.value });
+  return res.status(200).json(vehicleJson(vehicle));
 }

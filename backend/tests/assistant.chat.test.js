@@ -33,12 +33,19 @@ const MANIFEST = {
     "explain_vehicle_block",
     "list_vehicles",
     "get_vehicle",
+    "list_service_requests",
     "list_drivers",
     "list_destinations",
     "list_reservation_emails",
     "draft_reservation",
   ],
-  maintenance: ["list_vehicles", "get_vehicle", "list_drivers", "list_destinations"],
+  maintenance: [
+    "list_vehicles",
+    "get_vehicle",
+    "list_service_requests",
+    "list_drivers",
+    "list_destinations",
+  ],
   system_admin: [
     "list_reservations",
     "get_reservation",
@@ -46,6 +53,7 @@ const MANIFEST = {
     "explain_vehicle_block",
     "list_vehicles",
     "get_vehicle",
+    "list_service_requests",
     "list_drivers",
     "list_destinations",
     "list_areas",
@@ -552,6 +560,146 @@ describe("Feature 9 — AI Assistant", () => {
       expect(repairPart).not.toContain("2016 Toyota Sienna");
       expect(also).toContain("2016 Toyota Sienna");
       expect(also.toLowerCase()).toContain("out of service");
+    });
+
+    it("What service requests are open? is answered locally and scoped by area", async () => {
+      enableAssistant();
+      const { spy } = mockFetch({ reply: "unused", draft: null });
+      const athletics = await createArea("Athletics");
+      await createArea("Support Central");
+      const requestor = await signIn("requestor");
+      const areaAdmin = await signIn("area_admin", { areaId: athletics.id });
+      const maint = await signIn("maintenance");
+
+      const athVan = await db.vehicle.create({
+        category: "Van",
+        make: "Ford",
+        model: "Transit",
+        year: 2022,
+        vin: "1HGCR2F83HA555555",
+        purchasedDate: "2022-01-01",
+        color: "White",
+        passengerCapacity: 12,
+        licensePlateNumber: "SR1111",
+        licensePlateExpirationMonth: 6,
+        areaAssigned: "Athletics",
+        status: "in_repair",
+      });
+      const supTruck = await db.vehicle.create({
+        category: "Truck",
+        make: "Chevy",
+        model: "Colorado",
+        year: 2021,
+        vin: "1HGCR2F83HA666666",
+        purchasedDate: "2022-01-01",
+        color: "White",
+        passengerCapacity: 5,
+        licensePlateNumber: "SR2222",
+        licensePlateExpirationMonth: 6,
+        areaAssigned: "Support Central",
+        status: "available",
+      });
+      const r1 = await db.reservation.create({
+        requestorId: requestor.user.id,
+        vehicleId: athVan.id,
+        vehicleName: "2022 Ford Transit",
+        destinationName: "Tulsa",
+        start: new Date("2026-12-08T09:00:00Z"),
+        end: new Date("2026-12-08T12:00:00Z"),
+        areaName: "Athletics",
+        status: "approved",
+        passengers: 4,
+      });
+      const r2 = await db.reservation.create({
+        requestorId: requestor.user.id,
+        vehicleId: supTruck.id,
+        vehicleName: "2021 Chevy Colorado",
+        destinationName: "Campus",
+        start: new Date("2026-12-08T09:00:00Z"),
+        end: new Date("2026-12-08T12:00:00Z"),
+        areaName: "Support Central",
+        status: "approved",
+        passengers: 2,
+      });
+      await db.serviceRequest.create({
+        reservationId: r1.id,
+        vehicleId: athVan.id,
+        requestorId: requestor.user.id,
+        request: "Brake noise",
+        status: "open",
+        notes: "Checking pads",
+      });
+      await db.serviceRequest.create({
+        reservationId: r2.id,
+        vehicleId: supTruck.id,
+        requestorId: requestor.user.id,
+        request: "Low tire pressure",
+        status: "open",
+      });
+
+      const maintRes = await postChat(maint.token, [
+        { role: "user", content: "What service requests are open?" },
+      ]);
+      expect(maintRes.status).toBe(200);
+      expect(maintRes.body.reply).toContain("2 open service requests.");
+      expect(maintRes.body.reply).toContain("Brake noise");
+      expect(maintRes.body.reply).toContain("Low tire pressure");
+
+      const areaRes = await postChat(areaAdmin.token, [
+        { role: "user", content: "What service requests are open?" },
+      ]);
+      expect(areaRes.status).toBe(200);
+      expect(areaRes.body.reply).toContain("1 open service request.");
+      expect(areaRes.body.reply).toContain("Brake noise");
+      expect(areaRes.body.reply).not.toContain("Low tire pressure");
+
+      const reqRes = await postChat(requestor.token, [
+        { role: "user", content: "What service requests are open?" },
+      ]);
+      expect(reqRes.status).toBe(200);
+      expect(reqRes.body.reply).toContain("Management page");
+      expect(spy).not.toHaveBeenCalled();
+    });
+
+    it("What's on the schedule this week? is answered locally soonest to latest", async () => {
+      enableAssistant();
+      const { spy } = mockFetch({ reply: "unused", draft: null });
+      const { token, user } = await signIn("system_admin");
+      const van = await db.vehicle.create({
+        category: "Van",
+        make: "Ford",
+        model: "Transit",
+        year: 2022,
+        vin: "1HGCR2F83HA777777",
+        purchasedDate: "2022-01-01",
+        color: "White",
+        passengerCapacity: 12,
+        licensePlateNumber: "WK1111",
+        licensePlateExpirationMonth: 6,
+        areaAssigned: "Athletics",
+        status: "available",
+      });
+      const now = new Date();
+      const startLater = new Date(now.getTime() + 60 * 60 * 1000);
+      const endLater = new Date(now.getTime() + 2 * 60 * 60 * 1000);
+      await db.reservation.create({
+        requestorId: user.id,
+        vehicleId: van.id,
+        vehicleName: "2022 Ford Transit",
+        destinationName: "Midweek Meet",
+        start: startLater,
+        end: endLater,
+        areaName: "Athletics",
+        status: "approved",
+        passengers: 4,
+      });
+
+      const res = await postChat(token, [
+        { role: "user", content: "What's on the schedule this week?" },
+      ]);
+      expect(res.status).toBe(200);
+      expect(res.body.reply).toContain("Midweek Meet");
+      expect(spy).not.toHaveBeenCalled();
     });
   });
 

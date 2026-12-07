@@ -76,6 +76,8 @@ They do **not** authorize new scope — implement only from `features/feature-*.
 | `/area` without a session redirects to `login`. A signed-in user who is not a system admin (`area_admin`, `maintenance`, `requestor`) is redirected to `home` | Router `beforeEach` | Feature 5 |
 | **Reservation** is in `MenuBar` for `requestor`, `area_admin`, `admin`, and `system_admin`, and opens `/reservations`. `maintenance` and signed-out users do not see this item | `MenuBar` | Feature 6 |
 | `/reservations` without a session redirects to `login`. A signed-in `maintenance` user is redirected to `home` | Router `beforeEach` | Feature 6 |
+| **Management** is in `MenuBar` for `admin`, `system_admin`, `area_admin`, and `maintenance`, and opens `/management` (`/admin` redirects to `/management`). `requestor` and signed-out users do not see this item | `MenuBar` and router | Feature 8 |
+| `system_admin` and `area_admin` see **Pending Approvals** (soonest to latest, area-scoped for `area_admin`), **Weekly Calendar** (7-day Sun–Sat), and **Maintenance** tabs. `maintenance` sees only the **Maintenance** tab across all vehicles | `Management.vue` and `/api/management/*` | Feature 8 |
 
 ## Vehicles
 
@@ -171,11 +173,12 @@ They do **not** authorize new scope — implement only from `features/feature-*.
 | Required fields on submit: `vehicleId`, `destinationName`, `start`, and `end` | Form validation and controller | Feature 6 |
 | `destinationName` is trimmed and at most 255 characters | Reservation create and `draft_reservation` | Feature 6, Feature 9 |
 | `start` time cannot be in the past (`400`). `end` time must be after `start` time (`400`) | Reservation controller | Feature 6 |
-| Requested vehicle must not conflict with an overlapping `pending` or `approved` reservation | Reservation controller conflict check | Feature 6 |
+| Requested vehicle must not conflict with an overlapping `pending`, `approved`, or `in_progress` reservation | Reservation controller conflict check | Feature 6 |
 | Selected driver must be approved for the category of the requested vehicle | Driver check in controller | Feature 6 |
 | Listing reservations is scoped: `requestor` sees only own reservations; `area_admin` sees reservations for their area; `system_admin` sees all reservations; `maintenance` receives `403` | `GET /vehicleScheduling/reservations` | Feature 6 |
 | System admins and authorized area admins can approve pending reservations | `POST /vehicleScheduling/reservations/:id/approve` | Feature 6 |
 | System admins and authorized area admins can deny pending reservations with a required reason | `POST /vehicleScheduling/reservations/:id/deny` | Feature 6 |
+| Approved reservations automatically advance to `in_progress` at `start` (`start <= now < end`) and `completed` at `end` (`now >= end`). `pending`, `denied`, and `cancelled` rows are unchanged | `refreshReservationStatuses` | Feature 6 |
 | Owning requestor, authorized area admin, or system admin can cancel a pending or approved reservation | `POST /vehicleScheduling/reservations/:id/cancel` | Feature 6 |
 | Non-owning requestor or area admin outside their area receives `404` for details or actions | Reservation controller | Feature 6 |
 
@@ -198,12 +201,13 @@ They do **not** authorize new scope — implement only from `features/feature-*.
 | Any signed-in role may call `POST /api/assistant/chat`. The manifest lists only the tools that role may call. A legacy `admin` receives the system-admin list | Chat gateway and `manifestForRole` | Feature 9 |
 | Replies are accurate, succinct, and a little snarky. A remark never changes a count, name, time, or status, and the prompt names only the tools on that request | System prompt | Feature 9 |
 | An empty drawer offers role-specific suggestions. **Try again** resends the last user message after a failed chat and does not duplicate that bubble | `AssistantDrawer` | Feature 9 |
-| Reservation tools use Feature 6 scope. A requestor sees their own rows, an area admin sees their `areaName`, and a system admin sees every row. Maintenance is not offered those tools and receives `403` | Tool registry | Feature 9 |
+| Reservation tools use Feature 6 scope. A requestor sees their own rows, an area admin sees their `areaName`, and a system admin sees every row. `list_reservations` accepts `order: "asc" | "desc"`. Maintenance is not offered those tools and receives `403` | Tool registry | Feature 9 |
+| `list_service_requests` is offered to `system_admin`, `area_admin` (scoped to their area's vehicles), and `maintenance` (all areas); `requestor` receives `403` | Tool registry | Feature 8, Feature 9 |
 | A reservation outside the caller's scope, including its email log, is `404` `{ "message": "Reservation not found." }` | `get_reservation` and `list_reservation_emails` | Feature 9 |
 | The assistant can draft a reservation and cannot create, approve, deny, or cancel one. Confirm uses `POST /reservations` with the session token, so the summary file and emails still run | `draft_reservation` writes nothing | Feature 9 |
 | Destination, vehicle type, and passengers come from the trip form. A chat sentence does not fill them in or open a draft card | `POST /assistant/trip` and the drawer | Feature 9 |
 | A requestor may check which vehicles are free (`id`, `name`, `category`, `passengerCapacity`, `areaAssigned`) and still cannot call `GET /api/vehicle/vehicles` | `check_vehicle_availability` | Feature 9 |
-| `in_repair`, `out_of_service`, and vehicles with an overlapping `pending` or `approved` reservation are omitted from availability. A booking that ends at the window start, or starts at the window end, does not block | Availability overlap query | Feature 9 |
+| `in_repair`, `out_of_service`, and vehicles with an overlapping `pending`, `approved`, or `in_progress` reservation are omitted from availability. A booking that ends at the window start, or starts at the window end, does not block | Availability overlap query | Feature 9 |
 | Driver, destination, vehicle, area, and email tools return allow-listed fields. License numbers, insurance numbers, VINs, email bodies, and other users' addresses are omitted. `notificationEmail` is returned only by `list_areas` | `sanitize.js` | Feature 9 |
 | Administrators see every driver. Requestors and maintenance see `valid` drivers only | `list_drivers` | Feature 9 |
 | The tool token expires in 120 seconds, uses audience `assistant-tools`, and is not a session. `authenticate` rejects it. The tool route rejects a session token | `signToolToken` and `authenticateToolToken` | Feature 9 |

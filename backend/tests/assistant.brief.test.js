@@ -210,5 +210,6 @@ describe("Feature 9 — Assistant desk brief", () => {
     }
 
     expect(info).toHaveBeenCalledWith(expect.stringMatching(/^assistant brief userId=\d+ role=maintenance status=200$/));
+    expect(res.body.openServiceRequestCount).toBe(0);
   });
 });

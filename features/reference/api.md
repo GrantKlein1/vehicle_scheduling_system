@@ -1,6 +1,6 @@
 # API Reference
 
-**Status:** Feature 1 authentication, Feature 2 vehicle catalog, Feature 3 driver catalog, Feature 4 destination catalog, Feature 5 area management, Feature 6 reservation management, Feature 7 reservation email, and Feature 9 assistant are implemented.
+**Status:** Feature 1 authentication, Feature 2 vehicle catalog, Feature 3 driver catalog, Feature 4 destination catalog, Feature 5 area management, Feature 6 reservation management, Feature 7 reservation email, Feature 8 admin schedule, and Feature 9 assistant are implemented.
 
 API health stays on `/api/health`. Authentication routes are mounted at `/vehicle-t4`.
 
@@ -47,6 +47,11 @@ API health stays on `/api/health`. Authentication routes are mounted at `/vehicl
 | `POST` | `/api/assistant/chat` | Session (`authenticate`) | Send a sanitized conversation and receive `{ reply, draft }`. Also mounted at `/vehicle-t4/assistant/chat` | Feature 9 |
 | `POST` | `/api/assistant/trip` | Session (`authenticate`) | Find vehicles or draft a trip from the form. Also mounted at `/vehicle-t4/assistant/trip` | Feature 9 |
 | `POST` | `/api/assistant/tools/:name` | Tool token | Run one role-scoped assistant tool. Also mounted at `/vehicle-t4/assistant/tools/:name` | Feature 9 |
+| `GET` | `/vehicle-t4/admin/schedule` | system admin, `area_admin`, legacy `admin` | Retrieve scoped pending reservations, weekly calendar reservations, and vehicle logs for Management | Feature 8 |
+| `GET` | `/api/management/schedule` | system admin, `area_admin`, legacy `admin` | Same management schedule overview mounted under `/api/management` | Feature 8 |
+| `GET` | `/api/management/maintenance` | system admin, `area_admin`, `maintenance` | List vehicles with service requests, servicing flags, and logs (area-scoped for `area_admin`) | Feature 8 |
+| `PATCH` | `/api/management/service-requests/:id` | system admin, `area_admin`, `maintenance` | Add notes, close/reopen a service request, and optionally update vehicle status or log service | Feature 8 |
+| `PATCH` | `/api/vehicle/vehicles/:vehicleId/status` | system admin, `area_admin`, `maintenance` | Update a vehicle's status (`available`, `checked_out`, `in_repair`, `out_of_service`) | Feature 8 |
 
 ## Conventions
 
@@ -470,7 +475,7 @@ Validation & Conflict rules:
 - `start`, `end`: Required. `400` `{ "message": "Start and end times are required." }`.
 - `end <= start`: `400` `{ "message": "End time must be after start time." }`.
 - `start` in past: `400` `{ "message": "Reservation start time cannot be in the past." }`.
-- Vehicle availability: Rejects with `400` `{ "message": "The requested vehicle is not available for the selected dates." }` if an overlapping `pending` or `approved` reservation exists for that vehicle.
+- Vehicle availability: Rejects with `400` `{ "message": "The requested vehicle is not available for the selected dates." }` if an overlapping `pending`, `approved`, or `in_progress` reservation exists for that vehicle.
 - Driver qualification: Rejects with `400` `{ "message": "Driver is not approved to drive this vehicle type." }` if driver is not approved for vehicle category.
 
 **201** returns the created reservation record with status `pending`.
@@ -515,7 +520,7 @@ Validation & Conflict rules:
 
 - Allowed for owning `requestor`, authorized `area_admin`, or `system_admin`.
 - Unauthorized caller receives `404` `{ "message": "Reservation not found." }`.
-- Must currently be `pending` or `approved`; `denied` or `cancelled` returns `400` `{ "message": "This reservation cannot be cancelled." }`.
+- Must currently be `pending` or `approved`; `in_progress`, `completed`, `denied`, or `cancelled` returns `400` `{ "message": "This reservation cannot be cancelled." }`.
 
 **200** returns updated reservation with `status: "cancelled"`.
 
@@ -615,7 +620,7 @@ Manifest by role:
 | `list_reservation_emails` | yes | yes | | yes |
 | `draft_reservation` | yes | yes | | yes |
 
-Scope matches the feature that owns the data. Reservation tools follow Feature 6: a requestor sees `requestorId`, an area admin sees `areaName`, and a system admin sees every row. `check_vehicle_availability` is the requestor's vehicle list. It returns `id`, `name`, `category`, `passengerCapacity`, and `areaAssigned` for vehicles that are not `in_repair` or `out_of_service` and have no overlapping `pending` or `approved` reservation. `GET /api/vehicle/vehicles` stays forbidden to a requestor. `list_vehicles` and `get_vehicle` are the fleet screen for system admins, area admins, and maintenance. They include `color`, `vin`, plate, and purchase date. `get_vehicle` also returns that vehicle's mileage and service logs.
+Scope matches the feature that owns the data. Reservation tools follow Feature 6: a requestor sees `requestorId`, an area admin sees `areaName`, and a system admin sees every row. `check_vehicle_availability` is the requestor's vehicle list. It returns `id`, `name`, `category`, `passengerCapacity`, and `areaAssigned` for vehicles that are not `in_repair` or `out_of_service` and have no overlapping `pending`, `approved`, or `in_progress` reservation. `GET /api/vehicle/vehicles` stays forbidden to a requestor. `list_vehicles` and `get_vehicle` are the fleet screen for system admins, area admins, and maintenance. They include `color`, `vin`, plate, and purchase date. `get_vehicle` also returns that vehicle's mileage and service logs.
 
 `list_drivers` returns the driver screen fields, including license and insurance. Administrators see `expired` and `valid`. Requestors and maintenance see `valid` only. `list_destinations` returns the address fields for every destination. `list_areas` returns `id`, `name`, `logo`, `notificationEmail`, and area admins to system administrators only. `list_reservation_emails` returns the notice the caller can open, including `body`, `recipientEmail`, `fromEmail`, and `errorMessage`, ordered by `sentAt` ascending, then `id` ascending. A hidden reservation is `404`, including for another requestor.
 

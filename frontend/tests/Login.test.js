@@ -74,7 +74,23 @@ describe("Feature 1 — User Authentication & Session Management", () => {
 
       expect(loginWithGoogle).toHaveBeenCalledWith("google-credential-jane");
       expect(JSON.parse(localStorage.getItem("user"))).toEqual(jane);
-      expect(router.currentRoute.value.name).toBe("home");
+      expect(router.currentRoute.value.name).toBe("reservations");
+    });
+
+    it("Admins and maintenance land on management after Google sign-in", async () => {
+      for (const role of ["system_admin", "area_admin", "maintenance"]) {
+        clearCurrentUser();
+        const user = { ...jane, role };
+        installGoogle(`google-credential-${role}`);
+        loginWithGoogle.mockResolvedValue({ data: user });
+        const { wrapper, router } = await mountLogin();
+
+        const button = googleButton(wrapper);
+        await button.trigger("click");
+        await flushPromises();
+
+        expect(router.currentRoute.value.name).toBe("management");
+      }
     });
   });
 

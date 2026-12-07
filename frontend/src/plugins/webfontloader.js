@@ -1,8 +1,8 @@
-import { load } from "webfontloader";
+import WebFont from "webfontloader";
 
 /** OC Academic Edition — Inter (see ui-style-system.mdc) */
 export async function loadFonts() {
-  load({
+  WebFont.load({
     google: { families: ["Inter:400,700&display=swap"] },
   });
 }

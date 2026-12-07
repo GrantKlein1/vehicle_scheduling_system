@@ -3,6 +3,12 @@ import { ref, computed, onMounted, watch } from "vue";
 import { currentUser } from "../config/session.js";
 import { isSystemAdmin, isAreaAdmin } from "../config/roles.js";
 import {
+  filterAvailableVehicles,
+  formatPersonName,
+  reservationStatusColor,
+  reservationStatusLabel,
+} from "../config/managementHelpers.js";
+import {
   listReservations,
   getReservationOptions,
   createReservation,
@@ -10,6 +16,7 @@ import {
   denyReservation,
   cancelReservation,
   updateReservationVehicles,
+  createServiceRequest,
 } from "../services/reservationServices.js";
 import { listDestinations } from "../services/destinationServices.js";
 import { listDrivers } from "../services/driverServices.js";
@@ -78,8 +85,30 @@ function capacityForIds(ids) {
   return combinedSeatCount(chosen);
 }
 
+const createWindowAllowedIds = ref(null);
+const editWindowAllowedIds = ref(null);
+let createWindowToken = 0;
+let editWindowToken = 0;
+
+const bookableVehicles = computed(() => filterAvailableVehicles(vehicles.value));
+
 const vehicleChoices = computed(() =>
-  vehicles.value.map((vehicle) => ({
+  filterAvailableVehicles(vehicles.value, {
+    allowedIds: createWindowAllowedIds.value,
+  }).map((vehicle) => ({
+    id: vehicle.id,
+    title: vehicleChoiceLabel(vehicle),
+  }))
+);
+
+const editVehicleChoices = computed(() =>
+  filterAvailableVehicles(vehicles.value, {
+    reservations: reservations.value,
+    start: selectedReservation.value?.start,
+    end: selectedReservation.value?.end,
+    excludeReservationId: selectedReservation.value?.id,
+    allowedIds: editWindowAllowedIds.value,
+  }).map((vehicle) => ({
     id: vehicle.id,
     title: vehicleChoiceLabel(vehicle),
   }))
@@ -93,6 +122,49 @@ function vehicleIdsFromReservation(reservation) {
     return reservation.vehicles.map((vehicle) => vehicle.id);
   }
   return reservation.vehicleId ? [reservation.vehicleId] : [];
+}
+
+const COMMON_SERVICE_REQUESTS = [
+  "Check engine light on",
+  "Oil change needed",
+  "Low tire pressure",
+  "Flat tire",
+  "Brake noise or vibration",
+  "Strange noise while driving",
+  "Fluid leak",
+  "Battery or charging issue",
+  "Windshield or wiper problem",
+  "Air conditioning not working",
+  "Headlight or taillight out",
+  "Vehicle will not start",
+];
+
+function vehiclesOnReservation(reservation) {
+  if (!reservation) {
+    return [];
+  }
+  if (Array.isArray(reservation.vehicles) && reservation.vehicles.length > 0) {
+    return reservation.vehicles.map((vehicle) => ({
+      id: vehicle.id,
+      name: vehicle.name || vehicle.vehicleName || `Vehicle ${vehicle.id}`,
+    }));
+  }
+  if (reservation.vehicleId) {
+    return [{
+      id: reservation.vehicleId,
+      name: reservation.vehicleName || `Vehicle ${reservation.vehicleId}`,
+    }];
+  }
+  return [];
+}
+
+function canRequestService(reservation) {
+  const currentUserId = currentUser.value?.userId ?? currentUser.value?.id;
+  if (currentUserId == null || !reservation || reservation.requestorId !== currentUserId) {
+    return false;
+  }
+  const status = reservation.status?.toLowerCase();
+  return status === "approved" || status === "in_progress" || status === "completed";
 }
 
 const loading = ref(false);
@@ -118,7 +190,15 @@ const pageTitle = computed(() =>
   isStaffAdmin.value ? "Vehicle Reservations" : "My Reservations"
 );
 
-const STATUS_FILTERS = ["All", "Pending", "Approved", "Denied", "Cancelled"];
+const STATUS_FILTERS = [
+  { title: "All", value: "All" },
+  { title: "Pending", value: "pending" },
+  { title: "Approved", value: "approved" },
+  { title: "In Progress", value: "in_progress" },
+  { title: "Completed", value: "completed" },
+  { title: "Denied", value: "denied" },
+  { title: "Cancelled", value: "cancelled" },
+];
 
 const filteredReservations = computed(() => {
   const areaName = currentUser.value?.areaName;
@@ -243,12 +323,88 @@ const denialReasonError = ref("");
 const vehicleEditIds = ref([]);
 const savingVehicles = ref(false);
 
+async function refreshEditWindowOptions(reservation) {
+  const token = ++editWindowToken;
+  editWindowAllowedIds.value = null;
+  if (!reservation || !isAuthorizedAdminFor(reservation)) {
+    return;
+  }
+  if (reservation.status !== "pending" && reservation.status !== "approved") {
+    return;
+  }
+  try {
+    const res = await getReservationOptions({
+      start: reservation.start,
+      end: reservation.end,
+      excludeReservationId: reservation.id,
+    });
+    if (token !== editWindowToken) return;
+    const list = res?.data?.vehicles;
+    if (Array.isArray(list)) {
+      editWindowAllowedIds.value = new Set(list.map((v) => Number(v.id)));
+      const available = new Set(editVehicleChoices.value.map((v) => Number(v.id)));
+      vehicleEditIds.value = vehicleEditIds.value.filter((id) => available.has(Number(id)));
+    }
+  } catch {
+    // keep client-filtered bookable vehicles if options refresh fails
+  }
+}
+
+function syncVehicleEditIds(reservation) {
+  const rawIds = vehicleIdsFromReservation(reservation);
+  if (vehicles.value.length === 0) {
+    vehicleEditIds.value = rawIds;
+    return;
+  }
+  const availableIds = new Set(editVehicleChoices.value.map((v) => Number(v.id)));
+  vehicleEditIds.value = rawIds.filter((id) => availableIds.has(Number(id)));
+}
+
 watch(selectedReservation, (reservation) => {
-  vehicleEditIds.value = vehicleIdsFromReservation(reservation);
+  syncVehicleEditIds(reservation);
+  refreshEditWindowOptions(reservation);
 });
 
+watch(vehicles, () => {
+  if (selectedReservation.value) {
+    syncVehicleEditIds(selectedReservation.value);
+  }
+});
+
+watch(
+  () => [isCreateDialogOpen.value, reservationForm.value.start, reservationForm.value.end],
+  async ([isOpen, start, end]) => {
+    const token = ++createWindowToken;
+    if (!isOpen || !start || !end) {
+      createWindowAllowedIds.value = null;
+      return;
+    }
+    const startDate = new Date(start);
+    const endDate = new Date(end);
+    if (Number.isNaN(startDate.getTime()) || Number.isNaN(endDate.getTime()) || endDate <= startDate) {
+      createWindowAllowedIds.value = null;
+      return;
+    }
+    try {
+      const res = await getReservationOptions({ start, end });
+      if (token !== createWindowToken) return;
+      const list = res?.data?.vehicles;
+      if (Array.isArray(list)) {
+        createWindowAllowedIds.value = new Set(list.map((v) => Number(v.id)));
+        const allowed = new Set(vehicleChoices.value.map((v) => Number(v.id)));
+        reservationForm.value.vehicleIds = reservationForm.value.vehicleIds.filter((id) =>
+          allowed.has(Number(id))
+        );
+      }
+    } catch {
+      // keep status-filtered vehicles if window lookup fails
+    }
+  }
+);
+
 function openCreateDialog() {
-  const first = vehicles.value[0];
+  createWindowAllowedIds.value = null;
+  const first = bookableVehicles.value[0];
   reservationForm.value = {
     vehicleIds: first?.id ? [first.id] : [],
     destinationName: "",
@@ -374,28 +530,29 @@ async function handleCreateReservation() {
 }
 
 // Action checks
+function isAuthorizedAdminFor(reservation) {
+  if (!reservation) return false;
+  if (isSystem.value) return true;
+  return Boolean(isArea.value && reservation.areaName === currentUser.value?.areaName);
+}
+
 const canApproveOrDeny = computed(() => {
   if (!selectedReservation.value || selectedReservation.value.status !== "pending") return false;
-  if (isSystem.value) return true;
-  if (isArea.value && selectedReservation.value.areaName === currentUser.value?.areaName) return true;
-  return false;
+  return isAuthorizedAdminFor(selectedReservation.value);
 });
 
 const canChangeVehicles = computed(() => {
   const reservation = selectedReservation.value;
   if (!reservation) return false;
   if (reservation.status !== "pending" && reservation.status !== "approved") return false;
-  if (isSystem.value) return true;
-  if (isArea.value && reservation.areaName === currentUser.value?.areaName) return true;
-  return false;
+  return isAuthorizedAdminFor(reservation);
 });
 
 const canCancel = computed(() => {
   if (!selectedReservation.value) return false;
   const s = selectedReservation.value.status;
   if (s !== "pending" && s !== "approved") return false;
-  if (isSystem.value) return true;
-  if (isArea.value && selectedReservation.value.areaName === currentUser.value?.areaName) return true;
+  if (isAuthorizedAdminFor(selectedReservation.value)) return true;
   if (selectedReservation.value.requestorId === currentUser.value?.userId) return true;
   return false;
 });
@@ -452,6 +609,80 @@ async function saveVehicles() {
   }
 }
 
+const isServiceRequestDialogOpen = ref(false);
+const serviceRequestTarget = ref(null);
+const savingServiceRequest = ref(false);
+const serviceRequestForm = ref({
+  vehicleId: null,
+  request: "",
+  details: "",
+});
+const serviceRequestErrors = ref({
+  vehicleId: "",
+  request: "",
+});
+
+const serviceRequestVehicles = computed(() => vehiclesOnReservation(serviceRequestTarget.value));
+
+function openServiceRequestDialog(reservation) {
+  const target = reservation || selectedReservation.value;
+  if (!canRequestService(target)) {
+    return;
+  }
+  const vehicles = vehiclesOnReservation(target);
+  serviceRequestTarget.value = target;
+  serviceRequestForm.value = {
+    vehicleId: vehicles.length === 1 ? vehicles[0].id : null,
+    request: "",
+    details: "",
+  };
+  serviceRequestErrors.value = { vehicleId: "", request: "" };
+  selectedReservationId.value = target.id;
+  isServiceRequestDialogOpen.value = true;
+}
+
+function serviceRequestText() {
+  const value = serviceRequestForm.value.request;
+  if (typeof value === "string") {
+    return value.trim();
+  }
+  return "";
+}
+
+function validateServiceRequest() {
+  const errors = { vehicleId: "", request: "" };
+  const vehicleIds = new Set(serviceRequestVehicles.value.map((vehicle) => vehicle.id));
+  if (!vehicleIds.has(serviceRequestForm.value.vehicleId)) {
+    errors.vehicleId = "Choose a vehicle on this reservation.";
+  }
+  if (!serviceRequestText()) {
+    errors.request = "Choose a common request or enter your own.";
+  }
+  serviceRequestErrors.value = errors;
+  return !errors.vehicleId && !errors.request;
+}
+
+async function submitServiceRequest() {
+  if (!serviceRequestTarget.value || !validateServiceRequest()) {
+    return;
+  }
+  savingServiceRequest.value = true;
+  try {
+    const details = String(serviceRequestForm.value.details || "").trim();
+    await createServiceRequest(serviceRequestTarget.value.id, {
+      vehicleId: serviceRequestForm.value.vehicleId,
+      request: serviceRequestText(),
+      details,
+    });
+    isServiceRequestDialogOpen.value = false;
+    showSnackbar("Service request submitted.");
+  } catch (err) {
+    showSnackbar(err.response?.data?.message || "Failed to submit service request.", "error");
+  } finally {
+    savingServiceRequest.value = false;
+  }
+}
+
 async function handleCancel() {
   try {
     await cancelReservation(selectedReservation.value.id);
@@ -472,13 +703,8 @@ onMounted(async () => {
 <template>
   <v-container fluid class="reservations-view pa-6">
     <!-- Header -->
-    <div class="d-flex align-center justify-space-between mb-6 flex-wrap gap-4">
-      <div>
-        <h1 class="text-h4 font-weight-bold">{{ pageTitle }}</h1>
-        <p class="text-subtitle-1 text-medium-emphasis">
-          Book, review, and manage campus vehicle reservations
-        </p>
-      </div>
+    <div class="d-flex align-center justify-space-between mb-4 flex-wrap ga-4">
+      <h1 class="text-h4 font-weight-bold">{{ pageTitle }}</h1>
       <v-btn
         color="primary"
         class="oc-cta"
@@ -490,17 +716,17 @@ onMounted(async () => {
     </div>
 
     <!-- Status filter chips and search bar -->
-    <v-card variant="outlined" class="pa-4 mb-6">
-      <div class="d-flex align-center justify-space-between flex-wrap gap-4">
+    <v-card variant="outlined" class="pa-4 mb-5">
+      <div class="d-flex align-center justify-space-between flex-wrap ga-4">
         <v-chip-group v-model="statusFilter" mandatory selected-class="text-primary font-weight-bold">
           <v-chip
             v-for="status in STATUS_FILTERS"
-            :key="status"
-            :value="status"
+            :key="status.value"
+            :value="status.value"
             filter
             variant="tonal"
           >
-            {{ status }}
+            {{ status.title }}
           </v-chip>
         </v-chip-group>
 
@@ -548,14 +774,26 @@ onMounted(async () => {
               </v-list-item-subtitle>
 
               <template #append>
-                <v-chip
-                  size="small"
-                  :color="statusColor(r.status)"
-                  variant="flat"
-                  class="text-capitalize font-weight-medium"
-                >
-                  {{ r.status }}
-                </v-chip>
+                <div class="d-flex flex-column align-end">
+                  <v-chip
+                    size="small"
+                    :color="reservationStatusColor(r.status)"
+                    variant="flat"
+                    class="font-weight-medium"
+                  >
+                    {{ reservationStatusLabel(r.status) }}
+                  </v-chip>
+                  <v-btn
+                    v-if="canRequestService(r)"
+                    class="mt-2"
+                    size="small"
+                    color="primary"
+                    variant="tonal"
+                    @click.stop="openServiceRequestDialog(r)"
+                  >
+                    Request service
+                  </v-btn>
+                </div>
               </template>
             </v-list-item>
           </v-list>
@@ -572,17 +810,17 @@ onMounted(async () => {
       <!-- Right Column: Detail Panel -->
       <v-col cols="12" md="7" lg="8">
         <v-card v-if="selectedReservation" variant="outlined" class="pa-6">
-          <div class="d-flex align-center justify-space-between flex-wrap gap-4 mb-4">
+          <div class="d-flex align-center justify-space-between flex-wrap ga-4 mb-4">
             <div>
-              <div class="d-flex align-center gap-2">
+              <div class="d-flex align-center ga-2">
                 <h2 class="text-h5 font-weight-bold">Reservation #{{ selectedReservation.id }}</h2>
                 <v-chip
                   size="small"
-                  :color="statusColor(selectedReservation.status)"
+                  :color="reservationStatusColor(selectedReservation.status)"
                   variant="flat"
-                  class="text-capitalize font-weight-bold"
+                  class="font-weight-bold"
                 >
-                  {{ selectedReservation.status }}
+                  {{ reservationStatusLabel(selectedReservation.status) }}
                 </v-chip>
               </div>
               <div class="text-caption text-medium-emphasis mt-1">
@@ -591,12 +829,11 @@ onMounted(async () => {
             </div>
 
             <!-- Actions -->
-            <div class="d-flex gap-2">
+            <div class="d-flex flex-wrap ga-3">
               <v-btn
                 v-if="canApproveOrDeny"
                 color="success"
                 variant="flat"
-                class="mr-2"
                 prepend-icon="mdi-check"
                 @click="handleApprove"
               >
@@ -606,7 +843,6 @@ onMounted(async () => {
                 v-if="canApproveOrDeny"
                 color="error"
                 variant="flat"
-                class="mr-2"
                 prepend-icon="mdi-close"
                 @click="openDenyDialog"
               >
@@ -620,6 +856,15 @@ onMounted(async () => {
                 @click="openCancelDialog"
               >
                 Cancel Reservation
+              </v-btn>
+              <v-btn
+                v-if="canRequestService(selectedReservation)"
+                color="primary"
+                variant="outlined"
+                prepend-icon="mdi-wrench"
+                @click="openServiceRequestDialog(selectedReservation)"
+              >
+                Request service
               </v-btn>
             </div>
           </div>
@@ -644,10 +889,11 @@ onMounted(async () => {
               <div v-if="canChangeVehicles" class="mt-3">
                 <v-select
                   v-model="vehicleEditIds"
-                  :items="vehicleChoices"
+                  :items="editVehicleChoices"
                   item-title="title"
                   item-value="id"
                   label="Change vehicles"
+                  no-data-text="No available vehicles for this reservation."
                   multiple
                   chips
                   closable-chips
@@ -685,7 +931,7 @@ onMounted(async () => {
               <div class="text-caption text-medium-emphasis">Driver</div>
               <div class="text-body-1 font-weight-medium">
                 <span v-if="selectedReservation.driverName">
-                  {{ selectedReservation.driverName }}
+                  {{ formatPersonName(selectedReservation.driverName) }}
                   <span v-if="selectedReservation.driverEmail" class="text-caption text-medium-emphasis">
                     ({{ selectedReservation.driverEmail }})
                   </span>
@@ -731,6 +977,7 @@ onMounted(async () => {
             item-value="id"
             label="Vehicles *"
             hint="Select every vehicle this trip needs"
+            no-data-text="No available vehicles for the selected time."
             persistent-hint
             multiple
             chips
@@ -755,9 +1002,8 @@ onMounted(async () => {
             <v-col cols="12" sm="6">
               <v-text-field
                 v-model="reservationForm.start"
-                type="text"
-                label="Start Date & Time (YYYY-MM-DD HH:mm) *"
-                placeholder="2026-11-02 08:00"
+                type="datetime-local"
+                label="Start Date & Time *"
                 variant="outlined"
                 class="mb-3"
                 :error-messages="reservationFormErrors.start"
@@ -766,9 +1012,9 @@ onMounted(async () => {
             <v-col cols="12" sm="6">
               <v-text-field
                 v-model="reservationForm.end"
-                type="text"
-                label="End Date & Time (YYYY-MM-DD HH:mm) *"
-                placeholder="2026-11-02 12:00"
+                type="datetime-local"
+                label="End Date & Time *"
+                :min="reservationForm.start || undefined"
                 variant="outlined"
                 class="mb-3"
                 :error-messages="reservationFormErrors.end"
@@ -867,6 +1113,59 @@ onMounted(async () => {
         <v-card-actions class="pa-4 justify-end">
           <v-btn variant="text" @click="isDenyDialogOpen = false">Cancel</v-btn>
           <v-btn color="error" variant="flat" @click="handleDeny">Confirm Denial</v-btn>
+        </v-card-actions>
+      </v-card>
+    </v-dialog>
+
+    <!-- Dialog: Service request -->
+    <v-dialog v-model="isServiceRequestDialogOpen" max-width="560">
+      <v-card>
+        <v-card-title class="pa-4 font-weight-bold">
+          Service request
+        </v-card-title>
+        <v-card-text class="pa-4">
+          <p class="text-body-2 mb-4">
+            Report a problem with one vehicle from reservation #{{ serviceRequestTarget?.id }}.
+          </p>
+          <v-select
+            v-model="serviceRequestForm.vehicleId"
+            :items="serviceRequestVehicles"
+            item-title="name"
+            item-value="id"
+            label="Vehicle *"
+            variant="outlined"
+            class="mb-3"
+            :error-messages="serviceRequestErrors.vehicleId"
+          />
+          <v-combobox
+            v-model="serviceRequestForm.request"
+            :items="COMMON_SERVICE_REQUESTS"
+            label="Service needed *"
+            variant="outlined"
+            class="mb-3"
+            hint="Select a common request or type your own"
+            persistent-hint
+            :error-messages="serviceRequestErrors.request"
+          />
+          <v-textarea
+            v-model="serviceRequestForm.details"
+            label="Additional information"
+            variant="outlined"
+            rows="3"
+            class="mt-3"
+            placeholder="Anything else maintenance should know"
+          />
+        </v-card-text>
+        <v-card-actions class="pa-4 justify-end">
+          <v-btn variant="text" @click="isServiceRequestDialogOpen = false">Cancel</v-btn>
+          <v-btn
+            color="primary"
+            class="oc-cta font-weight-bold"
+            :loading="savingServiceRequest"
+            @click="submitServiceRequest"
+          >
+            Submit service request
+          </v-btn>
         </v-card-actions>
       </v-card>
     </v-dialog>

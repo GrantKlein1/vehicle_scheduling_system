@@ -6,13 +6,38 @@ import logger from "../config/logger.js";
 import { isAnyAdmin, isAreaAdmin, isSystemAdmin } from "../authorization/roles.js";
 import { dispatchReservationEmail } from "../services/reservationEmail.js";
 import {
+  blockedVehicleIdSet,
   loadReservation,
   presentReservation,
+  refreshReservationStatuses,
   reservationScopeWhere,
+  UNAVAILABLE_VEHICLE_STATUSES,
   validateReservationInput,
   vehicleDisplayName,
   writeReservationVehicles,
 } from "../services/reservationQueries.js";
+
+async function requireAdminReservation(req, res) {
+  if (!isAnyAdmin(req.user)) {
+    res.status(403).json({ message: "Admin role required." });
+    return null;
+  }
+
+  await refreshReservationStatuses();
+
+  const reservation = await db.reservation.findByPk(req.params.id);
+  if (!reservation) {
+    res.status(404).json({ message: "Reservation not found." });
+    return null;
+  }
+
+  if (isAreaAdmin(req.user) && reservation.areaName !== req.user.areaName) {
+    res.status(403).json({ message: "Area admin access restricted." });
+    return null;
+  }
+
+  return reservation;
+}
 
 export async function createReservation(req, res) {
   try {
@@ -110,6 +135,9 @@ export async function getReservationOptions(req, res) {
 
     const [vehicles, areas] = await Promise.all([
       db.vehicle.findAll({
+        where: {
+          status: { [Op.notIn]: UNAVAILABLE_VEHICLE_STATUSES },
+        },
         order: [
           ["make", "ASC"],
           ["model", "ASC"],
@@ -122,8 +150,23 @@ export async function getReservationOptions(req, res) {
       }),
     ]);
 
+    let availableVehicles = vehicles;
+    const rawStart = req.query?.start;
+    const rawEnd = req.query?.end;
+    if (rawStart && rawEnd) {
+      const startDate = new Date(rawStart);
+      const endDate = new Date(rawEnd);
+      if (!Number.isNaN(startDate.getTime()) && !Number.isNaN(endDate.getTime()) && endDate > startDate) {
+        const rawExclude = req.query?.excludeReservationId;
+        const parsedExclude = rawExclude != null && rawExclude !== "" ? Number(rawExclude) : null;
+        const excludeId = Number.isInteger(parsedExclude) && parsedExclude > 0 ? parsedExclude : null;
+        const blocked = await blockedVehicleIdSet(startDate, endDate, excludeId);
+        availableVehicles = vehicles.filter((v) => !blocked.has(v.id));
+      }
+    }
+
     return res.json({
-      vehicles: vehicles.map((v) => ({
+      vehicles: availableVehicles.map((v) => ({
         id: v.id,
         category: v.category,
         make: v.make,
@@ -147,6 +190,8 @@ export async function listReservations(req, res) {
     if (!whereClause) {
       return res.status(403).json({ message: "Admin role required." });
     }
+
+    await refreshReservationStatuses();
 
     const reservations = await db.reservation.findAll({
       where: whereClause,
@@ -176,6 +221,8 @@ export async function getReservation(req, res) {
     if (req.user.role === "maintenance") {
       return res.status(404).json({ message: "Reservation not found." });
     }
+
+    await refreshReservationStatuses();
 
     const reservation = await loadReservation(req.params.id);
     if (!reservation) {
@@ -209,21 +256,9 @@ export async function getReservation(req, res) {
 
 export async function approveReservation(req, res) {
   try {
-    if (
-      req.user.role !== "system_admin" &&
-      req.user.role !== "admin" &&
-      req.user.role !== "area_admin"
-    ) {
-      return res.status(403).json({ message: "Admin role required." });
-    }
-
-    const reservation = await db.reservation.findByPk(req.params.id);
+    const reservation = await requireAdminReservation(req, res);
     if (!reservation) {
-      return res.status(404).json({ message: "Reservation not found." });
-    }
-
-    if (req.user.role === "area_admin" && reservation.areaName !== req.user.areaName) {
-      return res.status(403).json({ message: "Area admin access restricted." });
+      return;
     }
 
     if (reservation.status !== "pending") {
@@ -243,11 +278,7 @@ export async function approveReservation(req, res) {
 
 export async function denyReservation(req, res) {
   try {
-    if (
-      req.user.role !== "system_admin" &&
-      req.user.role !== "admin" &&
-      req.user.role !== "area_admin"
-    ) {
+    if (!isAnyAdmin(req.user)) {
       return res.status(403).json({ message: "Admin role required." });
     }
 
@@ -256,12 +287,14 @@ export async function denyReservation(req, res) {
       return res.status(400).json({ message: "A denial reason is required." });
     }
 
+    await refreshReservationStatuses();
+
     const reservation = await db.reservation.findByPk(req.params.id);
     if (!reservation) {
       return res.status(404).json({ message: "Reservation not found." });
     }
 
-    if (req.user.role === "area_admin" && reservation.areaName !== req.user.areaName) {
+    if (isAreaAdmin(req.user) && reservation.areaName !== req.user.areaName) {
       return res.status(403).json({ message: "Area admin access restricted." });
     }
 
@@ -283,6 +316,8 @@ export async function denyReservation(req, res) {
 
 export async function cancelReservation(req, res) {
   try {
+    await refreshReservationStatuses();
+
     const reservation = await db.reservation.findByPk(req.params.id);
     if (!reservation) {
       return res.status(404).json({ message: "Reservation not found." });
@@ -304,7 +339,7 @@ export async function cancelReservation(req, res) {
       return res.status(404).json({ message: "Reservation not found." });
     }
 
-    if (reservation.status === "denied" || reservation.status === "cancelled") {
+    if (reservation.status !== "pending" && reservation.status !== "approved") {
       return res.status(400).json({ message: "This reservation cannot be cancelled." });
     }
 
@@ -321,17 +356,9 @@ export async function cancelReservation(req, res) {
 
 export async function changeReservationVehicles(req, res) {
   try {
-    if (!isAnyAdmin(req.user)) {
-      return res.status(403).json({ message: "Admin role required." });
-    }
-
-    const reservation = await db.reservation.findByPk(req.params.id);
+    const reservation = await requireAdminReservation(req, res);
     if (!reservation) {
-      return res.status(404).json({ message: "Reservation not found." });
-    }
-
-    if (isAreaAdmin(req.user) && reservation.areaName !== req.user.areaName) {
-      return res.status(403).json({ message: "Area admin access restricted." });
+      return;
     }
 
     if (reservation.status !== "pending" && reservation.status !== "approved") {

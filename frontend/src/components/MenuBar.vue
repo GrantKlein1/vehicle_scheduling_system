@@ -36,6 +36,11 @@ const navItems = [
     to: { name: "reservations" },
     roles: ["requestor", "area_admin", "admin", "system_admin"],
   },
+  {
+    title: "Management",
+    to: { name: "management" },
+    roles: ["admin", "system_admin", "area_admin", "maintenance"],
+  },
 ];
 
 const visibleNavItems = computed(() =>
