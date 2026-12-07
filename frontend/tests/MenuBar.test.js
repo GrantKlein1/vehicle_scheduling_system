@@ -447,15 +447,20 @@ describe("Feature 10 — User Management", () => {
   });
   });
 
-  describe("US-10.4 — Restrict user maintenance to system admins", () => {
-  it("Area admin does not see Users in the menu", async () => {
+  describe("US-10.6 — Area admins view and edit users", () => {
+  it("Area admin sees Users in the menu", async () => {
     const { wrapper } = await mountApp(
       "/",
       userWithRole("area_admin", { areaId: 5, areaName: "Athletics" })
     );
 
-    expect(navLabels(wrapper)).not.toContain("Users");
+    expect(navLabels(wrapper)).toContain("Users");
+    expect(navLabels(wrapper)[0]).toBe("Management");
+    expect(navLabels(wrapper)[1]).toBe("Users");
   });
+  });
+
+  describe("US-10.4 — Restrict user maintenance to system admins", () => {
 
   it("Requestor does not see Users in the menu", async () => {
     const { wrapper } = await mountApp("/", userWithRole("requestor"));

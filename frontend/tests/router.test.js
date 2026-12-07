@@ -401,20 +401,6 @@ describe("Feature 10 — User Management", () => {
       expect(router.currentRoute.value.name).toBe("login");
     });
 
-    it("Area admin visiting the users page redirects to management", async () => {
-      setCurrentUser({
-        ...signedInUser,
-        role: "area_admin",
-        areaId: 1,
-        areaName: "Athletics",
-      });
-
-      await router.push("/users");
-      await router.isReady();
-
-      expect(router.currentRoute.value.name).toBe("management");
-    });
-
     it("Requestor visiting the users page redirects to reservations", async () => {
       setCurrentUser({
         ...signedInUser,
@@ -437,6 +423,23 @@ describe("Feature 10 — User Management", () => {
       await router.isReady();
 
       expect(router.currentRoute.value.name).toBe("management");
+    });
+  });
+
+  describe("US-10.6 — Area admins view and edit users", () => {
+    it("Area admin can navigate to the users page", async () => {
+      setCurrentUser({
+        ...signedInUser,
+        role: "area_admin",
+        areaId: 1,
+        areaName: "Athletics",
+      });
+
+      await router.push("/users");
+      await router.isReady();
+
+      expect(router.currentRoute.value.name).toBe("users");
+      expect(router.currentRoute.value.path).toBe("/users");
     });
   });
 });

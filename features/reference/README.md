@@ -34,4 +34,4 @@ They do **not** authorize new scope — implement only from `features/feature-*.
 | Vehicles, mileage logs, service logs, **Vehicle** nav item | Feature 2 |
 | Drivers, **Driver** nav item | Feature 3 |
 | Destinations, **Destination** nav item | Feature 4 |
-| System-admin user list, role and area changes, **Users** nav item | Feature 10 |
+| System-admin and area-admin user list, role and area changes, system-admin delete, **Users** nav item | Feature 10 |

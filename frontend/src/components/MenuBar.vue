@@ -18,7 +18,7 @@ const navItems = [
   {
     title: "Users",
     to: { name: "users" },
-    roles: ["admin", "system_admin"],
+    roles: ["admin", "system_admin", "area_admin"],
   },
   { title: "Vehicle", to: { name: "vehicles" }, roles: ["admin", "system_admin", "area_admin", "maintenance"] },
   {

@@ -7,17 +7,14 @@ import { flushPromises, mount } from "@vue/test-utils";
 import { createMemoryHistory, createRouter } from "vue-router";
 import { clearCurrentUser, setCurrentUser } from "../src/config/session.js";
 import Users from "../src/views/Users.vue";
-import * as areaServices from "../src/services/areaServices.js";
 import * as userServices from "../src/services/userServices.js";
 import { vuetify } from "./testUtils.js";
 
-vi.mock("../src/services/areaServices.js", () => ({
-  listAreas: vi.fn(),
-}));
-
 vi.mock("../src/services/userServices.js", () => ({
   listUsers: vi.fn(),
+  listAssignableAreas: vi.fn(),
   updateUser: vi.fn(),
+  deleteUser: vi.fn(),
 }));
 
 const sampleUsers = [
@@ -60,9 +57,20 @@ describe("Feature 10 — User Management", () => {
   beforeEach(() => {
     localStorage.clear();
     clearCurrentUser();
+    setCurrentUser({
+      userId: 1,
+      fName: "Ada",
+      lName: "Admin",
+      email: "admin@eagles.oc.edu",
+      role: "system_admin",
+      token: "session-token",
+    });
     vi.clearAllMocks();
     userServices.listUsers.mockResolvedValue({ data: sampleUsers });
-    areaServices.listAreas.mockResolvedValue({ data: sampleAreas });
+    userServices.listAssignableAreas.mockResolvedValue({ data: sampleAreas });
+    userServices.deleteUser.mockResolvedValue({
+      data: { message: "User was deleted successfully." },
+    });
     userServices.updateUser.mockResolvedValue({
       data: {
         message: "User was updated successfully.",
@@ -166,6 +174,88 @@ describe("Feature 10 — User Management", () => {
 
     expect(userServices.updateUser).not.toHaveBeenCalled();
     expect(wrapper.vm.editDialog).toBe(false);
+  });
+  });
+
+  describe("US-10.6 — Area admins view and edit users", () => {
+  it("Delete user is hidden for an area admin", async () => {
+    setCurrentUser({
+      userId: 9,
+      fName: "Casey",
+      lName: "Coach",
+      email: "coach@eagles.oc.edu",
+      role: "area_admin",
+      areaId: 5,
+      areaName: "Athletics",
+      token: "session-token",
+    });
+    const { wrapper } = await mountView();
+    const jane = wrapper.findAll(".v-list-item").find((item) => item.text().includes("Jane Doe"));
+    await jane.trigger("click");
+
+    expect(wrapper.find("[aria-label='Delete user']").exists()).toBe(false);
+    expect(wrapper.find("[aria-label='Edit user']").exists()).toBe(true);
+  });
+
+  it("Area admin does not see Edit user on a system admin", async () => {
+    setCurrentUser({
+      userId: 9,
+      fName: "Casey",
+      lName: "Coach",
+      email: "coach@eagles.oc.edu",
+      role: "area_admin",
+      areaId: 5,
+      areaName: "Athletics",
+      token: "session-token",
+    });
+    const { wrapper } = await mountView();
+
+    expect(wrapper.text()).toContain("Ada Admin");
+    expect(wrapper.find("[aria-label='Edit user']").exists()).toBe(false);
+    expect(wrapper.find("[aria-label='Delete user']").exists()).toBe(false);
+  });
+
+  it("Area admin role list omits System Admin", async () => {
+    setCurrentUser({
+      userId: 9,
+      fName: "Casey",
+      lName: "Coach",
+      email: "coach@eagles.oc.edu",
+      role: "area_admin",
+      areaId: 5,
+      areaName: "Athletics",
+      token: "session-token",
+    });
+    const { wrapper } = await mountView();
+    const jane = wrapper.findAll(".v-list-item").find((item) => item.text().includes("Jane Doe"));
+    await jane.trigger("click");
+    await wrapper.find("[aria-label='Edit user']").trigger("click");
+
+    expect(wrapper.vm.roleOptions.map((option) => option.value)).not.toContain("system_admin");
+    expect(wrapper.vm.roleOptions.map((option) => option.title)).toEqual([
+      "Requestor",
+      "Area Admin",
+      "Maintenance",
+    ]);
+  });
+  });
+
+  describe("US-10.7 — Delete a user", () => {
+  it("System admin deletes a user from the users page", async () => {
+    const { wrapper } = await mountView();
+    const jane = wrapper.findAll(".v-list-item").find((item) => item.text().includes("Jane Doe"));
+    await jane.trigger("click");
+    await wrapper.find("[aria-label='Delete user']").trigger("click");
+
+    expect(document.body.textContent).toContain("Delete Jane Doe?");
+    const confirm = [...document.querySelectorAll("button")].find(
+      (node) => node.textContent.trim() === "Delete"
+    );
+    confirm.click();
+    await flushPromises();
+
+    expect(userServices.deleteUser).toHaveBeenCalledWith(2);
+    expect(document.body.textContent).toContain("User was deleted successfully.");
   });
   });
 });

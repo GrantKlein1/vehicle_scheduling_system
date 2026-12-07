@@ -112,7 +112,7 @@ router.beforeEach((to) => {
     if (!signedIn) {
       return { name: "login" };
     }
-    if (!isSystemAdmin(user)) {
+    if (!isAnyAdmin(user)) {
       return homeRoute;
     }
   }

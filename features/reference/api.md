@@ -35,8 +35,10 @@ API health stays on `/api/health`. Authentication routes are mounted at `/vehicl
 | `GET` | `/api/area/areas/:areaId/admins` | system admin | List users assigned as area admins for an area | Feature 5 |
 | `POST` | `/api/area/areas/:areaId/admins` | system admin | Assign an existing user as an area admin for an area | Feature 5 |
 | `DELETE` | `/api/area/areas/:areaId/admins/:userId` | system admin | Remove an area admin from an area (resets role to requestor) | Feature 5 |
-| `GET` | `/api/user/users` | system admin | List every user with role and area name | Feature 10 |
-| `PUT` | `/api/user/users/:userId` | system admin | Change a user's role and area assignment | Feature 10 |
+| `GET` | `/api/user/users` | system admin, area admin | List every user with role and area name | Feature 10 |
+| `GET` | `/api/user/areas` | system admin, area admin | List areas (`id`, `name`) for the user edit dialog | Feature 10 |
+| `PUT` | `/api/user/users/:userId` | system admin, area admin | Change a user's role and area assignment | Feature 10 |
+| `DELETE` | `/api/user/users/:userId` | system admin | Delete a user | Feature 10 |
 | `POST` | `/vehicleScheduling/reservations` | `requestor`, `area_admin`, `system_admin` | Submit a vehicle reservation request (status `pending`) | Feature 6 |
 | `GET` | `/vehicleScheduling/reservations` | `requestor`, `area_admin`, `system_admin` | List scoped reservations (requestor=own, area_admin=area, system_admin=all) | Feature 6 |
 | `GET` | `/vehicleScheduling/reservations/:id` | Owning `requestor`, authorized `area_admin`, `system_admin` | Fetch single reservation details | Feature 6 |
@@ -402,7 +404,7 @@ Resets the user's `areaId` to `null` and demotes their role back to `requestor`.
 
 ## Users
 
-System administrators maintain who can use the system. Accounts are still created by Google sign-in. These routes change `role` and `areaId` only. A system admin is `system_admin` or legacy `admin`. Other roles receive `403` `{ "message": "System admin role required." }`.
+System administrators and area administrators maintain who can use the system. Accounts are still created by Google sign-in. List and update change `role` and `areaId` only. Delete is system-admin only. A system admin is `system_admin` or legacy `admin`. `requestor` and `maintenance` receive `403` `{ "message": "Admin role required." }` on list, area list, and update. Delete by anyone who is not a system admin is `403` `{ "message": "System admin role required." }`.
 
 ### List Users – `GET /api/user/users`
 
@@ -422,6 +424,16 @@ System administrators maintain who can use the system. Accounts are still create
 
 `googleSub` is not included. `areaName` is the assigned area's name for an `area_admin`, otherwise `null`.
 
+### List Areas For Assignment – `GET /api/user/areas`
+
+**200** returns areas ordered by name, then id:
+
+```json
+{ "id": 5, "name": "Athletics" }
+```
+
+This list is for the user edit dialog. Creating, renaming, and deleting areas stay on the Feature 5 area routes and remain system-admin only.
+
 ### Update User – `PUT /api/user/users/:userId`
 
 ```json
@@ -431,7 +443,7 @@ System administrators maintain who can use the system. Accounts are still create
 }
 ```
 
-`role` must be `requestor`, `system_admin`, `area_admin`, or `maintenance`. An `area_admin` requires `areaId` of an existing area. Every other role is saved with `areaId` null, even if the body includes an area. The last remaining system admin cannot be given another role.
+`role` must be `requestor`, `system_admin`, `area_admin`, or `maintenance`. An `area_admin` requires `areaId` of an existing area. Every other role is saved with `areaId` null, even if the body includes an area. The last remaining system admin cannot be given another role. An area admin cannot change a user who is a system admin, and cannot set `role` to `system_admin`.
 
 **200** `{ "message": "User was updated successfully.", "user": { ...same shape as the list... } }`
 
@@ -443,9 +455,25 @@ System administrators maintain who can use the system. Accounts are still create
 
 **400** `{ "message": "At least one system admin is required." }`
 
+**403** `{ "message": "Area admins cannot change a system admin." }`
+
+**403** `{ "message": "Area admins cannot assign the system admin role." }`
+
 **404** `{ "message": "User with id=<userId> not found." }` A non-integer `:userId` uses this same `404`. The message keeps the raw path param.
 
-Missing bearer token is `401` `{ "message": "Unauthorized! No token provided." }`. An invalid or expired token is `401` `{ "message": "Unauthorized! Invalid or expired token." }`.
+### Delete User – `DELETE /api/user/users/:userId`
+
+System admin only. Removes the user. Sessions, reservations requested by that user, and service requests requested by that user are removed with the row. A service request that user closed stays, with `closedById` set to null.
+
+**200** `{ "message": "User was deleted successfully." }`
+
+**400** `{ "message": "You cannot delete your own account." }`
+
+**400** `{ "message": "At least one system admin is required." }`
+
+**404** `{ "message": "User with id=<userId> not found." }`
+
+Missing bearer token is `401` `{ "message": "Unauthorized! No token provided." }`. An invalid or expired token is `401` `{ "message": "Unauthorized! Invalid or expired token." }`. A requestor or maintenance user on list, area list, or update is `403` `{ "message": "Admin role required." }`. Delete by an area admin, requestor, or maintenance user is `403` `{ "message": "System admin role required." }`.
 
 ## Reservations
 

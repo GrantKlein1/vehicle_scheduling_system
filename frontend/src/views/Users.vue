@@ -1,10 +1,9 @@
 <script setup>
 import { computed, onMounted, ref } from "vue";
 import { useRouter } from "vue-router";
-import { formatRoleLabel, homeRouteForUser } from "../config/roles.js";
+import { formatRoleLabel, homeRouteForUser, isAnyAdmin, isSystemAdmin } from "../config/roles.js";
 import { currentUser, setCurrentUser } from "../config/session.js";
-import { listAreas } from "../services/areaServices.js";
-import { listUsers, updateUser } from "../services/userServices.js";
+import { deleteUser, listAssignableAreas, listUsers, updateUser } from "../services/userServices.js";
 
 const router = useRouter();
 
@@ -35,6 +34,17 @@ const editDialog = ref(false);
 const editingId = ref(null);
 const form = ref(emptyForm());
 const formErrors = ref({});
+const deleteDialog = ref(false);
+const deletingUser = ref(null);
+const deleting = ref(false);
+
+const canDeleteUsers = computed(() => isSystemAdmin(currentUser.value));
+
+const roleOptions = computed(() =>
+  canDeleteUsers.value
+    ? ROLE_OPTIONS
+    : ROLE_OPTIONS.filter((option) => option.value !== "system_admin")
+);
 
 const filteredUsers = computed(() => {
   const query = String(search.value ?? "").trim().toLowerCase();
@@ -53,6 +63,23 @@ const filteredUsers = computed(() => {
 const selectedUser = computed(
   () => users.value.find((user) => user.id === selectedId.value) ?? null
 );
+
+const canEditSelected = computed(() => {
+  if (!selectedUser.value) {
+    return false;
+  }
+  if (canDeleteUsers.value) {
+    return true;
+  }
+  return !isSystemAdmin(selectedUser.value);
+});
+
+const canDeleteSelected = computed(() => {
+  if (!canDeleteUsers.value || !selectedUser.value) {
+    return false;
+  }
+  return !isSignedInUser(selectedUser.value);
+});
 
 const areaItems = computed(() =>
   areas.value.map((area) => ({
@@ -84,8 +111,18 @@ function notify(text, isError = false) {
   };
 }
 
-function apiMessage(error) {
-  return error?.response?.data?.message || "Failed to update user.";
+function apiMessage(error, fallback = "Failed to update user.") {
+  const data = error?.response?.data;
+  if (data && typeof data === "object" && data.message) {
+    return data.message;
+  }
+  if (typeof data === "string") {
+    const text = data.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
+    if (text) {
+      return text;
+    }
+  }
+  return fallback;
 }
 
 async function loadUsers() {
@@ -110,7 +147,7 @@ async function loadUsers() {
 
 async function loadAreas() {
   try {
-    const response = await listAreas();
+    const response = await listAssignableAreas();
     areas.value = response.data ?? [];
   } catch {
     areas.value = [];
@@ -136,7 +173,7 @@ function openEdit() {
 
 function validateForm() {
   const errors = {};
-  if (!ROLE_OPTIONS.some((option) => option.value === form.value.role)) {
+  if (!roleOptions.value.some((option) => option.value === form.value.role)) {
     errors.role = "Role must be requestor, system admin, area admin, or maintenance.";
   }
   if (form.value.role === "area_admin" && !form.value.areaId) {
@@ -173,7 +210,7 @@ async function saveUser() {
         areaId: saved.areaId,
         areaName: saved.areaName,
       });
-      if (saved.role !== "system_admin" && saved.role !== "admin") {
+      if (!isAnyAdmin(currentUser.value)) {
         await router.push(homeRouteForUser(currentUser.value));
         return;
       }
@@ -189,6 +226,41 @@ async function saveUser() {
   }
 }
 
+function openDelete() {
+  if (!canDeleteSelected.value || !selectedUser.value) {
+    return;
+  }
+  deletingUser.value = selectedUser.value;
+  deleteDialog.value = true;
+}
+
+function cancelDelete() {
+  deleteDialog.value = false;
+  deletingUser.value = null;
+}
+
+async function confirmDelete() {
+  if (!deletingUser.value || deleting.value) {
+    return;
+  }
+  deleting.value = true;
+  const removedId = deletingUser.value.id;
+  try {
+    const response = await deleteUser(removedId);
+    deleteDialog.value = false;
+    deletingUser.value = null;
+    if (selectedId.value === removedId) {
+      selectedId.value = null;
+    }
+    await loadUsers();
+    notify(response.data?.message || "User was deleted successfully.");
+  } catch (error) {
+    notify(apiMessage(error, "Failed to delete user."), true);
+  } finally {
+    deleting.value = false;
+  }
+}
+
 onMounted(async () => {
   await Promise.all([loadUsers(), loadAreas()]);
 });
@@ -200,7 +272,7 @@ onMounted(async () => {
       <div>
         <h1 class="text-h4">Users</h1>
         <p class="text-body-2 mb-0">
-          Change a person's role and area. Accounts are created when someone signs in with an OC Google account.
+          Change a person's role and area. A system admin can also delete a user. Accounts are created when someone signs in with an OC Google account.
         </p>
       </div>
     </div>
@@ -263,8 +335,25 @@ onMounted(async () => {
             </template>
             <template #subtitle>{{ selectedUser.email }}</template>
             <template #append>
-              <v-btn icon variant="text" type="button" aria-label="Edit user" @click="openEdit">
+              <v-btn
+                v-if="canEditSelected"
+                icon
+                variant="text"
+                type="button"
+                aria-label="Edit user"
+                @click="openEdit"
+              >
                 <v-icon icon="mdi-pencil" />
+              </v-btn>
+              <v-btn
+                v-if="canDeleteSelected"
+                icon
+                variant="text"
+                type="button"
+                aria-label="Delete user"
+                @click="openDelete"
+              >
+                <v-icon icon="mdi-delete" />
               </v-btn>
             </template>
           </v-card-item>
@@ -293,7 +382,7 @@ onMounted(async () => {
         <v-card-text>
           <v-select
             v-model="form.role"
-            :items="ROLE_OPTIONS"
+            :items="roleOptions"
             item-title="title"
             item-value="value"
             label="Role"
@@ -330,6 +419,22 @@ onMounted(async () => {
             @click="saveUser"
           >
             Save
+          </v-btn>
+        </v-card-actions>
+      </v-card>
+    </v-dialog>
+
+    <v-dialog v-model="deleteDialog" max-width="480">
+      <v-card>
+        <v-card-title>Delete this user?</v-card-title>
+        <v-card-text v-if="deletingUser">
+          Delete {{ userName(deletingUser) }}? Their sessions, reservations, and service requests are removed too.
+        </v-card-text>
+        <v-card-actions>
+          <v-spacer />
+          <v-btn variant="text" type="button" @click="cancelDelete">Cancel</v-btn>
+          <v-btn class="oc-cta" color="primary" type="button" :loading="deleting" @click="confirmDelete">
+            Delete
           </v-btn>
         </v-card-actions>
       </v-card>
