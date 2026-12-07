@@ -33,10 +33,17 @@ export function addCalendarYears(dateOnlyValue, years) {
   return `${shiftedYear}-${shiftedMonth}-${shiftedDay}`;
 }
 
-export function statusForApprovedDate(approvedDate, today = localToday()) {
+export function statusForApprovedDate(approvedDate, today = localToday(), licenseExpDate = null) {
   const approved = dateOnly(approvedDate);
   const anniversary = addCalendarYears(approved, 1);
-  return today >= anniversary ? "expired" : "valid";
+  if (today >= anniversary) {
+    return "expired";
+  }
+  const license = licenseExpDate ? dateOnly(licenseExpDate) : null;
+  if (license && today > license) {
+    return "expired";
+  }
+  return "valid";
 }
 
 function validDateOnly(value) {
@@ -93,7 +100,7 @@ function validateDriver(body) {
     value[key] = date;
   }
 
-  value.status = statusForApprovedDate(value.approvedDate);
+  value.status = statusForApprovedDate(value.approvedDate, localToday(), value.driverLicenseExpDate);
 
   return { value };
 }
@@ -106,7 +113,7 @@ function dateOnly(value) {
 }
 
 async function syncDriverStatus(driver, today = localToday()) {
-  const status = statusForApprovedDate(driver.approvedDate, today);
+  const status = statusForApprovedDate(driver.approvedDate, today, driver.driverLicenseExpDate);
   if (driver.status !== status) {
     await driver.update({ status });
   }

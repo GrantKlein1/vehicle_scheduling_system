@@ -1086,7 +1086,7 @@ describe("Feature 6 — Reservation Management", () => {
       expect(allowed.body.status).toBe("pending");
     });
 
-    it("refreshReservationStatuses advances approved to in_progress and completed based on time without altering pending/denied/cancelled", async () => {
+    it("refreshReservationStatuses advances approved reservations and cancels pending reservations whose start has passed", async () => {
       const { user } = await signIn("requestor");
       const vehicle = await createTestVehicle();
 
@@ -1117,6 +1117,15 @@ describe("Feature 6 — Reservation Management", () => {
         end: new Date("2026-11-01T12:00:00Z"),
         status: "pending",
       });
+      const pendingFuture = await db.reservation.create({
+        requestorId: user.id,
+        vehicleId: vehicle.id,
+        vehicleName: "2022 Ford Transit",
+        destinationName: "Still Upcoming",
+        start: new Date("2026-11-05T08:00:00Z"),
+        end: new Date("2026-11-05T12:00:00Z"),
+        status: "pending",
+      });
       const deniedPast = await db.reservation.create({
         requestorId: user.id,
         vehicleId: vehicle.id,
@@ -1139,13 +1148,15 @@ describe("Feature 6 — Reservation Management", () => {
       await refreshReservationStatuses(new Date("2026-11-02T10:00:00Z"));
       expect((await db.reservation.findByPk(approvedActive.id)).status).toBe("in_progress");
       expect((await db.reservation.findByPk(approvedPast.id)).status).toBe("completed");
-      expect((await db.reservation.findByPk(pendingPast.id)).status).toBe("pending");
+      expect((await db.reservation.findByPk(pendingPast.id)).status).toBe("cancelled");
+      expect((await db.reservation.findByPk(pendingFuture.id)).status).toBe("pending");
       expect((await db.reservation.findByPk(deniedPast.id)).status).toBe("denied");
       expect((await db.reservation.findByPk(cancelledPast.id)).status).toBe("cancelled");
 
       await refreshReservationStatuses(new Date("2026-11-02T13:00:00Z"));
       expect((await db.reservation.findByPk(approvedActive.id)).status).toBe("completed");
-      expect((await db.reservation.findByPk(pendingPast.id)).status).toBe("pending");
+      expect((await db.reservation.findByPk(pendingPast.id)).status).toBe("cancelled");
+      expect((await db.reservation.findByPk(pendingFuture.id)).status).toBe("pending");
     });
   });
 });

@@ -118,7 +118,7 @@ They do **not** authorize new scope — implement only from `features/feature-*.
 | The driver list is ordered by last name, then first name, then id. `lastName` is not unique and is at most 50 characters | `GET /api/driver/drivers` and driver validation | Feature 3 |
 | Required strings are trimmed. A missing, empty, or whitespace-only required string is rejected. A `lastName` longer than 50 characters returns `Last Name cannot exceed 50 characters.` | Driver create/update | Feature 3 |
 | `driverLicenseExpDate` and `approvedDate` must be real `YYYY-MM-DD` dates | Driver create/update | Feature 3 |
-| A driver status is `valid` or `expired`, set from `approvedDate`. It stays `valid` until the calendar date one year later, and becomes `expired` on that anniversary. A status sent with create or update is ignored. The add and edit dialogs do not ask for a status | Driver create/update, list refresh, and `Drivers.vue` | Feature 3 |
+| A driver status is `valid` or `expired`. It becomes `expired` on the calendar date one year after `approvedDate`, and after `driverLicenseExpDate`. The license date itself stays `valid` when approval has not reached that anniversary. A status sent with create or update is ignored. The add and edit dialogs do not ask for a status | Driver create/update, list refresh, and `Drivers.vue` | Feature 3 |
 | The driver screen shows **Add Driver** for a system admin or an `area_admin`. Those roles also see a pencil (**Edit**, `mdi-pencil`) and a trash can (**Delete**, `mdi-delete`) on each row. A maintenance user sees `valid` drivers and does not see those actions | `Drivers.vue` | Feature 3 |
 | Create, edit, and delete happen in dialogs on `/driver`. A blank required field shows **Required field** and does not call the API. **Cancel** on delete leaves the driver in the list | `Drivers.vue` | Feature 3 |
 | A successful create shows the snackbar **Driver added successfully!** and the new row. A successful update or delete refreshes the table | `Drivers.vue` | Feature 3 |
@@ -181,7 +181,7 @@ They do **not** authorize new scope — implement only from `features/feature-*.
 | Listing reservations is scoped: `requestor` sees only own reservations; `area_admin` sees reservations for their area; `system_admin` sees all reservations; `maintenance` receives `403` | `GET /vehicleScheduling/reservations` | Feature 6 |
 | System admins and authorized area admins can approve pending reservations | `POST /vehicleScheduling/reservations/:id/approve` | Feature 6 |
 | System admins and authorized area admins can deny pending reservations with a required reason | `POST /vehicleScheduling/reservations/:id/deny` | Feature 6 |
-| Approved reservations automatically advance to `in_progress` at `start` (`start <= now < end`) and `completed` at `end` (`now >= end`). `pending`, `denied`, and `cancelled` rows are unchanged | `refreshReservationStatuses` | Feature 6 |
+| Approved reservations automatically advance to `in_progress` at `start` (`start <= now < end`) and `completed` at `end` (`now >= end`). A `pending` reservation is set to `cancelled` when `now >= start`. A future `pending` reservation stays `pending`. `denied` and already `cancelled` rows are unchanged | `refreshReservationStatuses` | Feature 6 |
 | Owning requestor, authorized area admin, or system admin can cancel a pending or approved reservation | `POST /vehicleScheduling/reservations/:id/cancel` | Feature 6 |
 | Non-owning requestor or area admin outside their area receives `404` for details or actions | Reservation controller | Feature 6 |
 

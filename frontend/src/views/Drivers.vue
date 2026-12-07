@@ -452,7 +452,7 @@ onMounted(loadDrivers);
               </v-col>
               <v-col cols="12">
                 <p class="text-body-2 mb-0">
-                  Status is set from the approved date. It stays valid for one year, then becomes expired.
+                  Status is set from the approved date. The license expiration date is checked too. It stays valid for one year after approval, then becomes expired. It also becomes expired after the license expiration date.
                 </p>
               </v-col>
             </v-row>

@@ -34,16 +34,24 @@ function addCalendarYears(dateOnlyValue, years) {
   return `${shiftedYear}-${shiftedMonth}-${shiftedDay}`;
 }
 
-function statusForApprovedDate(approvedDate, today = localToday()) {
+function statusForApprovedDate(approvedDate, today = localToday(), licenseExpDate = null) {
   const anniversary = addCalendarYears(approvedDate, 1);
-  return today >= anniversary ? "expired" : "valid";
+  if (today >= anniversary) {
+    return "expired";
+  }
+  if (licenseExpDate && today > licenseExpDate) {
+    return "expired";
+  }
+  return "valid";
 }
 
 function savedDriver(body, previous = {}) {
+  const approvedDate = body.approvedDate ?? previous.approvedDate;
+  const licenseExpDate = body.driverLicenseExpDate ?? previous.driverLicenseExpDate;
   return {
     ...previous,
     ...body,
-    status: statusForApprovedDate(body.approvedDate ?? previous.approvedDate),
+    status: statusForApprovedDate(approvedDate, localToday(), licenseExpDate),
   };
 }
 

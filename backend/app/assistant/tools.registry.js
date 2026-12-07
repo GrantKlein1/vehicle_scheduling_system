@@ -617,7 +617,7 @@ export const TOOLS = [
   {
     name: "list_reservations",
     description:
-      "List reservations this caller can already open. A requestor sees only their own rows, an area admin sees their area, and a system admin sees every area. Use this for existing trips, pending approvals, weekly schedules, and who booked. Pass order 'asc' for soonest-to-latest (matching the Management page pending queue and weekly schedule), or 'desc' (default) for newest first. Filter with status when they name one. Denied, cancelled, and completed rows are not upcoming; in_progress rows are currently underway. A pending row whose end is already past is still pending; say the trip time has passed.",
+      "List reservations this caller can already open. A requestor sees only their own rows, an area admin sees their area, and a system admin sees every area. Use this for existing trips, pending approvals, weekly schedules, and who booked. Pass order 'asc' for soonest-to-latest (matching the Management page pending queue and weekly schedule), or 'desc' (default) for newest first. Filter with status when they name one. Denied, cancelled, and completed rows are not upcoming; in_progress rows are currently underway. A pending request whose start time has passed is cancelled and is no longer pending.",
     parameters: objectSchema({
       status: {
         type: "string",

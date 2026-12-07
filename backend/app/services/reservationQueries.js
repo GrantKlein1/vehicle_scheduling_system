@@ -18,12 +18,14 @@ export function getPastThreshold() {
 }
 
 /**
- * Pure status derivation for an approved or in_progress reservation at `now`.
- * Pending, denied, cancelled, and completed reservations are unchanged.
+ * Pure status derivation at `now`.
+ * Pending reservations become cancelled once their start time has passed.
+ * Approved reservations become in_progress at start and completed at end.
+ * Denied, cancelled, and completed reservations are unchanged.
  */
 export function statusForReservationWindow(reservation, now = getCurrentTime()) {
   const current = reservation?.status;
-  if (current !== "approved" && current !== "in_progress") {
+  if (current !== "approved" && current !== "in_progress" && current !== "pending") {
     return current;
   }
 
@@ -32,6 +34,10 @@ export function statusForReservationWindow(reservation, now = getCurrentTime()) 
   const endMs = new Date(reservation.end).getTime();
   if (Number.isNaN(nowMs) || Number.isNaN(startMs) || Number.isNaN(endMs)) {
     return current;
+  }
+
+  if (current === "pending") {
+    return nowMs >= startMs ? "cancelled" : current;
   }
 
   if (nowMs >= endMs) {
@@ -44,13 +50,14 @@ export function statusForReservationWindow(reservation, now = getCurrentTime()) 
 }
 
 /**
- * Advance approved/in_progress reservations whose start or end time has passed.
- * Pending, denied, cancelled, and already completed reservations are left untouched.
+ * Advance reservation statuses whose start or end time has passed.
+ * A pending reservation is cancelled when now is at or after its start.
+ * Denied, cancelled, and already completed reservations are left untouched.
  */
 export async function refreshReservationStatuses(now = getCurrentTime()) {
   const candidates = await db.reservation.findAll({
     where: {
-      status: { [Op.in]: ["approved", "in_progress"] },
+      status: { [Op.in]: ["pending", "approved", "in_progress"] },
     },
   });
 

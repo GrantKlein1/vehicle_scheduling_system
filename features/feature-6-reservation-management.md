@@ -111,6 +111,7 @@ This feature implements vehicle reservation booking, conflict checking, driver q
 - **FR-012:** `GET /vehicleScheduling/reservations/:id` MUST return the reservation object with HTTP `200` if the caller is a `system_admin`, an authorized `area_admin`, or the owning `requestor`. Any other authenticated caller, or an unknown reservation id, MUST return HTTP `404` with `{ "message": "Reservation not found." }`.
 - **FR-013:** Unauthenticated requests to any reservation endpoint MUST return HTTP `401` using standard Feature 1 messages (`"Unauthorized! No token provided."` or `"Unauthorized! Invalid or expired token."`).
 - **FR-014:** Navigation: This feature MUST add **Reservation** to `MenuBar` for `requestor`, `area_admin`, and `system_admin` roles only. **Reservation** MUST NOT be visible to `maintenance` or unauthenticated visitors.
+- **FR-015:** A `pending` reservation whose `start` is at or before the current time MUST be stored as `cancelled` by `refreshReservationStatuses`. A `pending` reservation whose `start` is still in the future MUST stay `pending`. `denied` and already `cancelled` rows MUST stay unchanged. This runs on startup and before reservation lists, schedule loads, and availability checks.
 
 ---
 
@@ -140,6 +141,7 @@ This feature implements vehicle reservation booking, conflict checking, driver q
 - Cancelling a reservation that is already denied or cancelled: HTTP `400` `{ "message": "This reservation cannot be cancelled." }`.
 - A requestor attempting to view or cancel another requestor's reservation: HTTP `404` `{ "message": "Reservation not found." }`.
 - Maintenance user opening `/reservations`: redirected to `/`.
+- A `pending` reservation whose start time has passed is stored as `cancelled` the next time statuses refresh. A future `pending` reservation stays `pending`.
 
 ---
 
@@ -551,6 +553,19 @@ Shared facts: Jane Doe (`jdoe@eagles.oc.edu`, role `requestor`); System Admin Us
 * **When** I send `POST /vehicleScheduling/reservations/10/cancel`
 * **Then** the API returns `400` with `{ "message": "This reservation cannot be cancelled." }`
 
+#### Scenario: refreshReservationStatuses advances approved reservations and cancels pending reservations whose start has passed
+* **Given** a `pending` reservation whose start has passed
+* **And** a `pending` reservation whose start is still in the future
+* **And** an `approved` reservation currently inside its window
+* **And** an `approved` reservation whose end has passed
+* **And** a `denied` reservation and a `cancelled` reservation whose starts have passed
+* **When** reservation statuses refresh
+* **Then** the past `pending` reservation is stored as `cancelled`
+* **And** the future `pending` reservation stays `pending`
+* **And** the active `approved` reservation is `in_progress`
+* **And** the ended `approved` reservation is `completed`
+* **And** the `denied` and already `cancelled` reservations stay unchanged
+
 ---
 
 ### US-6.8 — Role-Based Access Control & Ownership Isolation
@@ -596,6 +611,7 @@ Each scenario above maps to at least one automated test.
 | US-6.6 | Requestor cancels own pending reservation | `backend/tests/reservations.test.js` | `Requestor cancels own pending reservation` |
 | US-6.6 | System admin cancels approved reservation | `backend/tests/reservations.test.js` | `System admin cancels approved reservation` |
 | US-6.6 | Cancelling already cancelled or denied reservation is rejected | `backend/tests/reservations.test.js` | `Cancelling already cancelled or denied reservation is rejected` |
+| US-6.6 | refreshReservationStatuses advances approved reservations and cancels pending reservations whose start has passed | `backend/tests/reservations.test.js` | `refreshReservationStatuses advances approved reservations and cancels pending reservations whose start has passed` |
 | US-6.8 | Unauthenticated caller receives 401 | `backend/tests/reservations.test.js` | `Unauthenticated caller receives 401` |
 | US-6.8 | Maintenance user receives 404 for individual reservation | `backend/tests/reservations.test.js` | `Maintenance user receives 404 for individual reservation` |
 

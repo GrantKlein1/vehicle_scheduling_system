@@ -127,7 +127,7 @@ No `createdAt` or `updatedAt`. Introduced in Feature 2.
 | `insuranceProvider` | STRING | Required. Trimmed |
 | `insuranceNumber` | STRING | Required. Trimmed |
 | `approvedDate` | DATEONLY | Required. Real `YYYY-MM-DD` date |
-| `status` | STRING | Required. `valid` or `expired`. Stored from `approvedDate`: `valid` before the one-year anniversary, `expired` on that date and after. Not accepted from the request body. A string code, not a database enum |
+| `status` | STRING | Required. `valid` or `expired`. Stored from `approvedDate` and `driverLicenseExpDate`: `expired` on the one-year anniversary and after, and when the license date is before today. `valid` on the license expiration date when approval has not expired. Not accepted from the request body. A string code, not a database enum |
 
 There is no `userId` column. No `createdAt` or `updatedAt`. Introduced in Feature 3.
 
@@ -171,7 +171,7 @@ An area admin must reference an existing area. That rule is enforced in a `users
 |-------|------|-------|
 | `id` | INTEGER PK | Auto-increment |
 | `requestorId` | INTEGER FK | Required, references `users.id` |
-| `status` | STRING(20) | Required. `pending`, `approved`, `in_progress`, `completed`, `denied`, or `cancelled`. Default `pending` |
+| `status` | STRING(20) | Required. `pending`, `approved`, `in_progress`, `completed`, `denied`, or `cancelled`. Default `pending`. A `pending` row is stored as `cancelled` when the current time reaches `start`. An `approved` row becomes `in_progress` at `start` and `completed` at `end` |
 | `vehicleId` | INTEGER FK | Required, references `vehicles.id` |
 | `vehicleName` | STRING(100) | Required. Snapshot of vehicle year/make/model |
 | `destinationName` | STRING(255) | Required. Destination name from catalog or free-form |

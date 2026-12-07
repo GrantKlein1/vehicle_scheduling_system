@@ -245,7 +245,7 @@ A `userId` in a create or update body is ignored. The `drivers` table has no `us
 
 **201** returns the saved driver: `id`, `firstName`, `lastName`, `driverLicenseNumber`, `driverLicenseExpDate`, `insuranceProvider`, `insuranceNumber`, `approvedDate`, and `status`.
 
-Every string is trimmed before it is stored. `firstName`, `lastName`, `driverLicenseNumber`, `insuranceProvider`, and `insuranceNumber` are required. A missing, empty, or whitespace-only value returns **400** `{ "message": "<Label> cannot be empty." }`. `lastName` is at most 50 characters and is not unique. A longer value returns **400** `{ "message": "Last Name cannot exceed 50 characters." }`. `driverLicenseExpDate` and `approvedDate` are required real calendar dates in `YYYY-MM-DD` form. A missing or invalid date, such as `2030-13-40`, returns **400** `{ "message": "<Label> must be a valid date." }`. `status` is not an input. The server sets it from `approvedDate`: `valid` before the calendar date one year later, and `expired` on that anniversary and after. A `status` property in the body is ignored. February 29 rolls to March 1 in a non-leap year. Listing drivers stores that same status when a saved row is out of date, and startup does the same refresh. The driver form does not ask for a status.
+Every string is trimmed before it is stored. `firstName`, `lastName`, `driverLicenseNumber`, `insuranceProvider`, and `insuranceNumber` are required. A missing, empty, or whitespace-only value returns **400** `{ "message": "<Label> cannot be empty." }`. `lastName` is at most 50 characters and is not unique. A longer value returns **400** `{ "message": "Last Name cannot exceed 50 characters." }`. `driverLicenseExpDate` and `approvedDate` are required real calendar dates in `YYYY-MM-DD` form. A missing or invalid date, such as `2030-13-40`, returns **400** `{ "message": "<Label> must be a valid date." }`. `status` is not an input. The server sets it from `approvedDate` and `driverLicenseExpDate`. It is `valid` before the calendar date one year after approval, and `expired` on that anniversary and after. It is also `expired` when `driverLicenseExpDate` is before today, and stays `valid` on the license expiration date when the approval anniversary has not been reached. A `status` property in the body is ignored. February 29 rolls to March 1 in a non-leap year. Listing drivers stores that same status when a saved row is out of date, and startup does the same refresh. The driver form does not ask for a status.
 
 ### List – `GET /api/driver/drivers`
 
@@ -253,7 +253,7 @@ Every string is trimmed before it is stored. `firstName`, `lastName`, `driverLic
 
 ### Update – `PUT /api/driver/drivers/:driverId`
 
-The body uses the same fields and validation as create. A `userId` or `status` in the body is ignored. `status` is recalculated from the new `approvedDate`.
+The body uses the same fields and validation as create. A `userId` or `status` in the body is ignored. `status` is recalculated from the new `approvedDate` and `driverLicenseExpDate`.
 
 **200** `{ "message": "Driver was updated successfully." }`
 
@@ -516,6 +516,8 @@ Validation & Conflict rules:
 - `maintenance`: `403` `{ "message": "Admin role required." }`.
 
 **200** returns array of reservations ordered by `start DESC`, `id DESC`.
+
+Listing, schedule loads, and availability checks call `refreshReservationStatuses` first. A `pending` reservation whose `start` is at or before the current time is stored as `cancelled`. A future `pending` reservation stays `pending`. An `approved` reservation becomes `in_progress` when `start <= now < end` and `completed` when `now >= end`. `denied` and already `cancelled` rows stay unchanged. The automatic cancel does not send an email.
 
 ### Fetch Reservation – `GET /vehicleScheduling/reservations/:id`
 
