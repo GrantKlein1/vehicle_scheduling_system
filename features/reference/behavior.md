@@ -71,6 +71,8 @@ They do **not** authorize new scope — implement only from `features/feature-*.
 | A signed-out menu and a `requestor` menu do not show **Destination**. Hiding the item does not block a requestor from `/destination` | `MenuBar` and router | Feature 4 |
 | `/destination` without a session redirects to `login`. A signed-in user, including a `requestor` and an `area_admin`, stays on the destination list | Router `beforeEach` | Feature 4 |
 | **Area** is in `MenuBar` for `admin` and `system_admin`, and opens `/area`. Non-system-admin users do not see this menu item | `MenuBar` | Feature 5 |
+| **Users** is in `MenuBar` for `admin` and `system_admin`, and opens `/users`. `area_admin`, `requestor`, `maintenance`, and signed-out users do not see this item | `MenuBar` | User maintenance |
+| `/users` without a session redirects to `login`. A signed-in user who is not a system admin is redirected to `home` | Router `beforeEach` | User maintenance |
 | `/area` without a session redirects to `login`. A signed-in user who is not a system admin (`area_admin`, `maintenance`, `requestor`) is redirected to `home` | Router `beforeEach` | Feature 5 |
 | **Reservation** is in `MenuBar` for `requestor`, `area_admin`, `admin`, and `system_admin`, and opens `/reservations`. `maintenance` and signed-out users do not see this item | `MenuBar` | Feature 6 |
 | `/reservations` without a session redirects to `login`. A signed-in `maintenance` user is redirected to `home` | Router `beforeEach` | Feature 6 |
@@ -149,6 +151,17 @@ They do **not** authorize new scope — implement only from `features/feature-*.
 | Deleting an unreferenced area removes the area row with confirmation | Area delete controller and dialog | Feature 5 |
 | System admin can assign an existing user by email as an `area_admin` for that area. The user's role is set to `area_admin` and `areaId` is updated | Area controller and `Areas.vue` | Feature 5 |
 | System admin can remove an area admin from an area. The user's `areaId` is set to null and their role is reset to `requestor` | Area controller and `Areas.vue` | Feature 5 |
+
+## Users
+
+| Rule | Enforcement | Introduced |
+|------|-------------|------------|
+| Only system admins can list users or change a user's role and area. Other roles receive `403` `{ "message": "System admin role required." }` | `requireSystemAdmin` on `/api/user` and the `/users` router guard | User maintenance |
+| The user list is ordered by last name, first name, then email, and includes `areaName`. `googleSub` is not returned | `GET /api/user/users` | User maintenance |
+| A system admin can set `role` to `requestor`, `system_admin`, `area_admin`, or `maintenance`. An `area_admin` must reference an existing area. Every other role is stored with `areaId` null | `PUT /api/user/users/:userId` | User maintenance |
+| The last system admin cannot be changed to another role | User update | User maintenance |
+| New accounts are still created by Google sign-in. The users screen does not create or delete accounts | `Users.vue` | User maintenance |
+| Saving your own role updates the stored session. A role other than system admin leaves `/users` for home | `Users.vue` | User maintenance |
 
 ## Reservations
 

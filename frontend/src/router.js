@@ -5,6 +5,7 @@ import Vehicles from "./views/Vehicles.vue";
 import Drivers from "./views/Drivers.vue";
 import Destinations from "./views/Destinations.vue";
 import Areas from "./views/Areas.vue";
+import Users from "./views/Users.vue";
 import Reservations from "./views/Reservations.vue";
 import Utils from "./config/utils.js";
 import { isAnyAdmin, isSystemAdmin, ROLES } from "./config/roles.js";
@@ -41,6 +42,11 @@ const router = createRouter({
       path: "/area",
       name: "areas",
       component: Areas,
+    },
+    {
+      path: "/users",
+      name: "users",
+      component: Users,
     },
     {
       path: "/reservations",
@@ -83,6 +89,15 @@ router.beforeEach((to) => {
   }
 
   if (to.name === "areas") {
+    if (!signedIn) {
+      return { name: "login" };
+    }
+    if (!isSystemAdmin(user)) {
+      return { name: "home" };
+    }
+  }
+
+  if (to.name === "users") {
     if (!signedIn) {
       return { name: "login" };
     }

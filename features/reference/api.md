@@ -35,6 +35,8 @@ API health stays on `/api/health`. Authentication routes are mounted at `/vehicl
 | `GET` | `/api/area/areas/:areaId/admins` | system admin | List users assigned as area admins for an area | Feature 5 |
 | `POST` | `/api/area/areas/:areaId/admins` | system admin | Assign an existing user as an area admin for an area | Feature 5 |
 | `DELETE` | `/api/area/areas/:areaId/admins/:userId` | system admin | Remove an area admin from an area (resets role to requestor) | Feature 5 |
+| `GET` | `/api/user/users` | system admin | List every user with role and area name | User maintenance |
+| `PUT` | `/api/user/users/:userId` | system admin | Change a user's role and area assignment | User maintenance |
 | `POST` | `/vehicleScheduling/reservations` | `requestor`, `area_admin`, `system_admin` | Submit a vehicle reservation request (status `pending`) | Feature 6 |
 | `GET` | `/vehicleScheduling/reservations` | `requestor`, `area_admin`, `system_admin` | List scoped reservations (requestor=own, area_admin=area, system_admin=all) | Feature 6 |
 | `GET` | `/vehicleScheduling/reservations/:id` | Owning `requestor`, authorized `area_admin`, `system_admin` | Fetch single reservation details | Feature 6 |
@@ -392,6 +394,53 @@ Resets the user's `areaId` to `null` and demotes their role back to `requestor`.
 
 **200** `{ "message": "Area admin removed successfully." }`
 **404** `{ "message": "Area admin not found for this area." }`
+
+## Users
+
+System administrators maintain who can use the system. Accounts are still created by Google sign-in. These routes change `role` and `areaId` only. A system admin is `system_admin` or legacy `admin`. Other roles receive `403` `{ "message": "System admin role required." }`.
+
+### List Users – `GET /api/user/users`
+
+**200** returns an array ordered by last name, first name, then email:
+
+```json
+{
+  "id": 2,
+  "fName": "Jane",
+  "lName": "Doe",
+  "email": "jdoe@eagles.oc.edu",
+  "role": "requestor",
+  "areaId": null,
+  "areaName": null
+}
+```
+
+`googleSub` is not included. `areaName` is the assigned area's name for an `area_admin`, otherwise `null`.
+
+### Update User – `PUT /api/user/users/:userId`
+
+```json
+{
+  "role": "area_admin",
+  "areaId": 5
+}
+```
+
+`role` must be `requestor`, `system_admin`, `area_admin`, or `maintenance`. An `area_admin` requires `areaId` of an existing area. Every other role is saved with `areaId` null, even if the body includes an area. The last remaining system admin cannot be given another role.
+
+**200** `{ "message": "User was updated successfully.", "user": { ...same shape as the list... } }`
+
+**400** `{ "message": "Role must be requestor, system_admin, area_admin, or maintenance." }`
+
+**400** `{ "message": "An area admin must be assigned to an area." }`
+
+**400** `{ "message": "An area admin must be assigned to an existing area." }`
+
+**400** `{ "message": "At least one system admin is required." }`
+
+**404** `{ "message": "User with id=<userId> not found." }` A non-integer `:userId` uses this same `404`. The message keeps the raw path param.
+
+Missing bearer token is `401` `{ "message": "Unauthorized! No token provided." }`. An invalid or expired token is `401` `{ "message": "Unauthorized! Invalid or expired token." }`.
 
 ## Reservations
 

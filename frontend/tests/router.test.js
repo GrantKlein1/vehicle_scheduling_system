@@ -205,6 +205,78 @@ describe("Feature 5 — Area Management", () => {
       expect(router.currentRoute.value.name).toBe("home");
     });
 
+    it("System admin can navigate to the users page", async () => {
+      setCurrentUser({
+        ...signedInUser,
+        role: "system_admin",
+      });
+
+      await router.push("/users");
+      await router.isReady();
+
+      expect(router.currentRoute.value.name).toBe("users");
+      expect(router.currentRoute.value.path).toBe("/users");
+    });
+
+    it("Legacy admin can navigate to the users page", async () => {
+      setCurrentUser({
+        ...signedInUser,
+        role: "admin",
+      });
+
+      await router.push("/users");
+      await router.isReady();
+
+      expect(router.currentRoute.value.name).toBe("users");
+    });
+
+    it("Unauthenticated visit to the users page redirects to login", async () => {
+      clearCurrentUser();
+
+      await router.push("/users");
+      await router.isReady();
+
+      expect(router.currentRoute.value.name).toBe("login");
+    });
+
+    it("Area admin visiting the users page redirects to home", async () => {
+      setCurrentUser({
+        ...signedInUser,
+        role: "area_admin",
+        areaId: 1,
+        areaName: "Athletics",
+      });
+
+      await router.push("/users");
+      await router.isReady();
+
+      expect(router.currentRoute.value.name).toBe("home");
+    });
+
+    it("Requestor visiting the users page redirects to home", async () => {
+      setCurrentUser({
+        ...signedInUser,
+        role: "requestor",
+      });
+
+      await router.push("/users");
+      await router.isReady();
+
+      expect(router.currentRoute.value.name).toBe("home");
+    });
+
+    it("Maintenance visiting the users page redirects to home", async () => {
+      setCurrentUser({
+        ...signedInUser,
+        role: "maintenance",
+      });
+
+      await router.push("/users");
+      await router.isReady();
+
+      expect(router.currentRoute.value.name).toBe("home");
+    });
+
     it("System admin can navigate to the area page", async () => {
       setCurrentUser({
         ...signedInUser,

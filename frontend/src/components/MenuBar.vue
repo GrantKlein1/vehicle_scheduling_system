@@ -27,6 +27,11 @@ const navItems = [
     roles: ["admin", "system_admin"],
   },
   {
+    title: "Users",
+    to: { name: "users" },
+    roles: ["admin", "system_admin"],
+  },
+  {
     title: "Reservation",
     to: { name: "reservations" },
     roles: ["requestor", "area_admin", "admin", "system_admin"],
