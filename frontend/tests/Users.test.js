@@ -1,3 +1,7 @@
+/**
+ * Feature 10 — User Management
+ * Spec: features/feature-10-user-management.md
+ */
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { flushPromises, mount } from "@vue/test-utils";
 import { createMemoryHistory, createRouter } from "vue-router";
@@ -42,7 +46,7 @@ const sampleAreas = [
   { id: 6, name: "Biology" },
 ];
 
-describe("System user maintenance", () => {
+describe("Feature 10 — User Management", () => {
   let mounted = [];
 
   afterEach(() => {
@@ -91,6 +95,7 @@ describe("System user maintenance", () => {
     return { wrapper, router };
   }
 
+  describe("US-10.1 — View system users", () => {
   it("Lists signed-in accounts with role and area", async () => {
     const { wrapper } = await mountView();
 
@@ -115,7 +120,9 @@ describe("System user maintenance", () => {
 
     expect(wrapper.text()).toContain("No users yet.");
   });
+  });
 
+  describe("US-10.2 — Change a user's role and area", () => {
   it("Saving an area admin assignment updates the user", async () => {
     const { wrapper } = await mountView();
     const jane = wrapper.findAll(".v-list-item").find((item) => item.text().includes("Jane Doe"));
@@ -159,5 +166,6 @@ describe("System user maintenance", () => {
 
     expect(userServices.updateUser).not.toHaveBeenCalled();
     expect(wrapper.vm.editDialog).toBe(false);
+  });
   });
 });

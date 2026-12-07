@@ -1,3 +1,7 @@
+/**
+ * Feature 10 — User Management
+ * Spec: features/feature-10-user-management.md
+ */
 import request from "supertest";
 import app from "../server.js";
 import db from "../app/models/index.js";
@@ -28,7 +32,7 @@ function authed(token) {
   };
 }
 
-describe("System user maintenance", () => {
+describe("Feature 10 — User Management", () => {
   let systemAdmin;
   let athletics;
 
@@ -41,6 +45,7 @@ describe("System user maintenance", () => {
     systemAdmin = await signIn(ROLES.SYSTEM_ADMIN, null, "admin@eagles.oc.edu");
   });
 
+  describe("US-10.1 — View system users", () => {
   it("System admin lists users with area names", async () => {
     await createUser({
       fName: "Casey",
@@ -64,7 +69,9 @@ describe("System user maintenance", () => {
     });
     expect(coach.googleSub).toBeUndefined();
   });
+  });
 
+  describe("US-10.2 — Change a user's role and area", () => {
   it("System admin changes a requestor to maintenance and clears any area", async () => {
     const requestor = await createUser({
       email: "jdoe@eagles.oc.edu",
@@ -154,7 +161,9 @@ describe("System user maintenance", () => {
     expect(response.status).toBe(404);
     expect(response.body).toEqual({ message: "User with id=9999 not found." });
   });
+  });
 
+  describe("US-10.3 — Keep one system admin", () => {
   it("Refuses to remove the last system admin", async () => {
     const response = await authed(systemAdmin.token)
       .put(`/api/user/users/${systemAdmin.user.id}`)
@@ -177,7 +186,9 @@ describe("System user maintenance", () => {
     const refreshed = await db.user.findByPk(second.user.id);
     expect(refreshed.role).toBe(ROLES.REQUESTOR);
   });
+  });
 
+  describe("US-10.4 — Restrict user maintenance to system admins", () => {
   it.each([
     ["area_admin", ROLES.AREA_ADMIN],
     ["requestor", ROLES.REQUESTOR],
@@ -202,5 +213,6 @@ describe("System user maintenance", () => {
 
     expect(response.status).toBe(401);
     expect(response.body).toEqual({ message: "Unauthorized! No token provided." });
+  });
   });
 });

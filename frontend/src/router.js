@@ -113,7 +113,7 @@ router.beforeEach((to) => {
       return { name: "login" };
     }
     if (!isSystemAdmin(user)) {
-      return { name: "home" };
+      return homeRoute;
     }
   }
 

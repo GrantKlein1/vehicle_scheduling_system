@@ -240,13 +240,13 @@ describe("Feature 2 — Vehicle Management", () => {
       expect(wrapper.find(".menu-bar__signout").text()).toContain("Sign out");
       const labels = wrapper.findAll(".menu-bar__nav .menu-bar__item").map((item) => item.text());
       expect(labels).toEqual([
+        "Management",
+        "Users",
         "Vehicle",
         "Destination",
         "Driver",
         "Area",
-        "Users",
         "Reservation",
-        "Management",
       ]);
     });
 
@@ -421,7 +421,7 @@ describe("Feature 6 — Reservation Management", () => {
   });
 });
 
-describe("System user maintenance", () => {
+describe("Feature 10 — User Management", () => {
   beforeEach(() => {
     localStorage.clear();
     clearCurrentUser();
@@ -433,6 +433,7 @@ describe("System user maintenance", () => {
     return wrapper.findAll(".menu-bar__nav .menu-bar__item").map((item) => item.text().trim());
   }
 
+  describe("US-10.5 — Open Users from the menu", () => {
   it("System admin sees Users in the menu", async () => {
     const { wrapper } = await mountApp("/", userWithRole("system_admin"));
 
@@ -444,7 +445,9 @@ describe("System user maintenance", () => {
 
     expect(navLabels(wrapper)).toContain("Users");
   });
+  });
 
+  describe("US-10.4 — Restrict user maintenance to system admins", () => {
   it("Area admin does not see Users in the menu", async () => {
     const { wrapper } = await mountApp(
       "/",
@@ -470,6 +473,7 @@ describe("System user maintenance", () => {
     const { wrapper } = await mountApp("/login");
 
     expect(navLabels(wrapper)).not.toContain("Users");
+  });
   });
 });
 

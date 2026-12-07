@@ -1,7 +1,7 @@
 <script setup>
 import { computed, onMounted, ref } from "vue";
 import { useRouter } from "vue-router";
-import { formatRoleLabel } from "../config/roles.js";
+import { formatRoleLabel, homeRouteForUser } from "../config/roles.js";
 import { currentUser, setCurrentUser } from "../config/session.js";
 import { listAreas } from "../services/areaServices.js";
 import { listUsers, updateUser } from "../services/userServices.js";
@@ -174,7 +174,7 @@ async function saveUser() {
         areaName: saved.areaName,
       });
       if (saved.role !== "system_admin" && saved.role !== "admin") {
-        await router.push({ name: "home" });
+        await router.push(homeRouteForUser(currentUser.value));
         return;
       }
     }

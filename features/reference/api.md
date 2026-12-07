@@ -35,8 +35,8 @@ API health stays on `/api/health`. Authentication routes are mounted at `/vehicl
 | `GET` | `/api/area/areas/:areaId/admins` | system admin | List users assigned as area admins for an area | Feature 5 |
 | `POST` | `/api/area/areas/:areaId/admins` | system admin | Assign an existing user as an area admin for an area | Feature 5 |
 | `DELETE` | `/api/area/areas/:areaId/admins/:userId` | system admin | Remove an area admin from an area (resets role to requestor) | Feature 5 |
-| `GET` | `/api/user/users` | system admin | List every user with role and area name | User maintenance |
-| `PUT` | `/api/user/users/:userId` | system admin | Change a user's role and area assignment | User maintenance |
+| `GET` | `/api/user/users` | system admin | List every user with role and area name | Feature 10 |
+| `PUT` | `/api/user/users/:userId` | system admin | Change a user's role and area assignment | Feature 10 |
 | `POST` | `/vehicleScheduling/reservations` | `requestor`, `area_admin`, `system_admin` | Submit a vehicle reservation request (status `pending`) | Feature 6 |
 | `GET` | `/vehicleScheduling/reservations` | `requestor`, `area_admin`, `system_admin` | List scoped reservations (requestor=own, area_admin=area, system_admin=all) | Feature 6 |
 | `GET` | `/vehicleScheduling/reservations/:id` | Owning `requestor`, authorized `area_admin`, `system_admin` | Fetch single reservation details | Feature 6 |

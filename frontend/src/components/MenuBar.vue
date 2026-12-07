@@ -10,6 +10,16 @@ const router = useRouter();
 const profileOpen = ref(false);
 
 const navItems = [
+  {
+    title: "Management",
+    to: { name: "management" },
+    roles: ["admin", "system_admin", "area_admin", "maintenance"],
+  },
+  {
+    title: "Users",
+    to: { name: "users" },
+    roles: ["admin", "system_admin"],
+  },
   { title: "Vehicle", to: { name: "vehicles" }, roles: ["admin", "system_admin", "area_admin", "maintenance"] },
   {
     title: "Destination",
@@ -27,19 +37,9 @@ const navItems = [
     roles: ["admin", "system_admin"],
   },
   {
-    title: "Users",
-    to: { name: "users" },
-    roles: ["admin", "system_admin"],
-  },
-  {
     title: "Reservation",
     to: { name: "reservations" },
     roles: ["requestor", "area_admin", "admin", "system_admin"],
-  },
-  {
-    title: "Management",
-    to: { name: "management" },
-    roles: ["admin", "system_admin", "area_admin", "maintenance"],
   },
 ];
 
