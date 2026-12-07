@@ -31,6 +31,21 @@ vi.mock("../src/services/vehicleServices.js", () => ({
   updateServiceComment: vi.fn(),
 }));
 
+vi.mock("../src/services/adminServices.js", () => ({
+  getMaintenanceOverview: vi.fn().mockResolvedValue({ vehicles: [] }),
+  getManagementSchedule: vi.fn().mockResolvedValue({
+    vehicles: [],
+    pendingReservations: [],
+    calendarReservations: [],
+  }),
+  updateServiceRequest: vi.fn(),
+  updateVehicleStatus: vi.fn(),
+}));
+
+vi.mock("../src/services/reservationServices.js", () => ({
+  getReservationOptions: vi.fn().mockResolvedValue({ data: { vehicles: [], areas: [] } }),
+}));
+
 const ford = {
   id: 4,
   category: "Truck",
@@ -774,7 +789,7 @@ describe("Feature 2 — Vehicle Management", () => {
       await router.push("/vehicle");
       await router.isReady();
 
-      expect(router.currentRoute.value.name).toBe("home");
+      expect(router.currentRoute.value.name).toBe("reservations");
     });
   });
 

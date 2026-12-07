@@ -8,7 +8,7 @@ import Destinations from "./views/Destinations.vue";
 import Areas from "./views/Areas.vue";
 import Reservations from "./views/Reservations.vue";
 import Utils from "./config/utils.js";
-import { isAnyAdmin, isSystemAdmin, ROLES } from "./config/roles.js";
+import { homeRouteForUser, isAnyAdmin, isSystemAdmin, ROLES } from "./config/roles.js";
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
@@ -67,13 +67,14 @@ const router = createRouter({
 router.beforeEach((to) => {
   const user = Utils.getStore("user");
   const signedIn = Boolean(user?.token);
+  const homeRoute = homeRouteForUser(user);
 
   if (to.name === "vehicles") {
     if (!signedIn) {
       return { name: "login" };
     }
     if (!isAnyAdmin(user) && user.role !== ROLES.MAINTENANCE) {
-      return { name: "home" };
+      return homeRoute;
     }
   }
 
@@ -82,7 +83,7 @@ router.beforeEach((to) => {
       return { name: "login" };
     }
     if (!isAnyAdmin(user) && user.role !== ROLES.MAINTENANCE) {
-      return { name: "home" };
+      return homeRoute;
     }
   }
 
@@ -97,7 +98,7 @@ router.beforeEach((to) => {
       return { name: "login" };
     }
     if (!isSystemAdmin(user)) {
-      return { name: "home" };
+      return homeRoute;
     }
   }
 
@@ -106,7 +107,7 @@ router.beforeEach((to) => {
       return { name: "login" };
     }
     if (user.role === ROLES.MAINTENANCE) {
-      return { name: "home" };
+      return homeRoute;
     }
   }
   if (to.name === "management") {
@@ -114,16 +115,16 @@ router.beforeEach((to) => {
       return { name: "login" };
     }
     if (!isAnyAdmin(user) && user.role !== ROLES.MAINTENANCE) {
-      return { name: "home" };
+      return homeRoute;
     }
   }
 
-  if (to.name === "home" && !signedIn) {
-    return { name: "login" };
+  if (to.name === "home") {
+    return homeRoute;
   }
 
   if (to.name === "login" && signedIn) {
-    return { name: "home" };
+    return homeRoute;
   }
 
   return true;

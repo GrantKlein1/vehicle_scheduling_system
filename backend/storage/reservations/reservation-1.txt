@@ -1,12 +1,12 @@
 Reservation ID: 1
-Requestor: Jane Doe (requestor-46-1796661689058@eagles.oc.edu)
-Vehicle: 2022 Ford Transit, 2023 Chevy Malibu
+Requestor: Jane Doe (jdoe@eagles.oc.edu)
+Vehicle: 2022 Ford Transit
 Destination: Edmond High School
-Start Time: Fri Nov 06 2026 02:00:00 GMT-0600 (Central Standard Time)
-End Time: Fri Nov 06 2026 06:00:00 GMT-0600 (Central Standard Time)
+Start Time: Wed Dec 02 2026 08:00:00 GMT-0600 (Central Standard Time)
+End Time: Wed Dec 02 2026 12:00:00 GMT-0600 (Central Standard Time)
 Area: Athletics
 Driver: No driver assigned
 Purpose: None
-Passengers: 17
+Passengers: 1
 Notes: None
 Status: pending

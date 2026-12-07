@@ -24,6 +24,16 @@ export function isAnyAdmin(user) {
   return isSystemAdmin(user) || isAreaAdmin(user);
 }
 
+export function homeRouteForUser(user) {
+  if (!user?.token) {
+    return { name: "login" };
+  }
+  if (isAnyAdmin(user) || user.role === ROLES.MAINTENANCE) {
+    return { name: "management" };
+  }
+  return { name: "reservations" };
+}
+
 function normalizeId(value) {
   if (value == null || value === "") {
     return null;

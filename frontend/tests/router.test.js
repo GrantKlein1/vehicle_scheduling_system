@@ -23,14 +23,34 @@ describe("Feature 1 — User Authentication & Session Management", () => {
   });
 
   describe("US-1.3 — Stay signed in across page loads", () => {
-    it("Signed-in user visits login page", async () => {
+    it("Signed-in requestor visits login or home page and lands on reservations", async () => {
       setCurrentUser(signedInUser);
 
       await router.push({ name: "home" });
+      expect(router.currentRoute.value.name).toBe("reservations");
+
       await router.push({ name: "login" });
       await router.isReady();
 
-      expect(router.currentRoute.value.name).toBe("home");
+      expect(router.currentRoute.value.name).toBe("reservations");
+    });
+
+    it("Signed-in system admin, area admin, and maintenance land on management from / and /login", async () => {
+      for (const role of ["system_admin", "admin", "area_admin", "maintenance"]) {
+        setCurrentUser({
+          ...signedInUser,
+          role,
+          ...(role === "area_admin" ? { areaId: 1, areaName: "Athletics" } : {}),
+        });
+
+        await router.push("/");
+        await router.isReady();
+        expect(router.currentRoute.value.name).toBe("management");
+
+        await router.push({ name: "login" });
+        await router.isReady();
+        expect(router.currentRoute.value.name).toBe("management");
+      }
     });
   });
 
@@ -95,7 +115,7 @@ describe("Feature 8 — Management Page Route Guard", () => {
     await router.push("/management");
     await router.isReady();
 
-    expect(router.currentRoute.value.name).toBe("home");
+    expect(router.currentRoute.value.name).toBe("reservations");
   });
 
   it("Maintenance can access the management page", async () => {
@@ -214,7 +234,7 @@ describe("Feature 5 — Area Management", () => {
       expect(router.currentRoute.value.name).toBe("login");
     });
 
-    it("Requestor visiting the area page redirects to home", async () => {
+    it("Requestor visiting the area page redirects to reservations", async () => {
       setCurrentUser({
         ...signedInUser,
         role: "requestor",
@@ -223,10 +243,10 @@ describe("Feature 5 — Area Management", () => {
       await router.push("/area");
       await router.isReady();
 
-      expect(router.currentRoute.value.name).toBe("home");
+      expect(router.currentRoute.value.name).toBe("reservations");
     });
 
-    it("Area admin visiting the area page redirects to home", async () => {
+    it("Area admin visiting the area page redirects to management", async () => {
       setCurrentUser({
         ...signedInUser,
         role: "area_admin",
@@ -236,10 +256,10 @@ describe("Feature 5 — Area Management", () => {
       await router.push("/area");
       await router.isReady();
 
-      expect(router.currentRoute.value.name).toBe("home");
+      expect(router.currentRoute.value.name).toBe("management");
     });
 
-    it("Maintenance visiting the area page redirects to home", async () => {
+    it("Maintenance visiting the area page redirects to management", async () => {
       setCurrentUser({
         ...signedInUser,
         role: "maintenance",
@@ -248,7 +268,7 @@ describe("Feature 5 — Area Management", () => {
       await router.push("/area");
       await router.isReady();
 
-      expect(router.currentRoute.value.name).toBe("home");
+      expect(router.currentRoute.value.name).toBe("management");
     });
 
     it("System admin can navigate to the area page", async () => {
@@ -283,7 +303,7 @@ describe("Feature 6 — Reservation Management", () => {
       expect(router.currentRoute.value.name).toBe("login");
     });
 
-    it("Maintenance visiting reservations redirects to home", async () => {
+    it("Maintenance visiting reservations redirects to management", async () => {
       setCurrentUser({
         ...signedInUser,
         role: "maintenance",
@@ -292,7 +312,7 @@ describe("Feature 6 — Reservation Management", () => {
       await router.push("/reservations");
       await router.isReady();
 
-      expect(router.currentRoute.value.name).toBe("home");
+      expect(router.currentRoute.value.name).toBe("management");
     });
 
     it("Requestor can navigate to reservations", async () => {

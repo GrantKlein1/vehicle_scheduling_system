@@ -485,7 +485,7 @@ describe("Feature 3 — Driver Management", () => {
       await router.push("/driver");
       await router.isReady();
 
-      expect(router.currentRoute.value.name).toBe("home");
+      expect(router.currentRoute.value.name).toBe("reservations");
     });
   });
 });
