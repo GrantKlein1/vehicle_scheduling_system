@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   canAccessArea,
   formatRoleLabel,
+  homeRouteForUser,
   isAnyAdmin,
   isSystemAdmin,
   roleMatchesNav,
@@ -50,5 +51,15 @@ describe("admin role checks", () => {
     expect(formatRoleLabel({ role: "area_admin", areaId: 1, areaName: "  " })).toBe("Area Admin");
     expect(formatRoleLabel(requestor)).toBe("Requestor");
     expect(formatRoleLabel({ role: "maintenance" })).toBe("Maintenance");
+  });
+
+  it("maps each role to its default home route", () => {
+    expect(homeRouteForUser(null)).toEqual({ name: "login" });
+    expect(homeRouteForUser({ role: "system_admin" })).toEqual({ name: "login" });
+    expect(homeRouteForUser({ ...systemAdmin, token: "t" })).toEqual({ name: "management" });
+    expect(homeRouteForUser({ ...legacyAdmin, token: "t" })).toEqual({ name: "management" });
+    expect(homeRouteForUser({ ...areaAdmin, token: "t" })).toEqual({ name: "management" });
+    expect(homeRouteForUser({ role: "maintenance", token: "t" })).toEqual({ name: "management" });
+    expect(homeRouteForUser({ ...requestor, token: "t" })).toEqual({ name: "reservations" });
   });
 });

@@ -9,6 +9,7 @@ import {
   listVehicles,
   updateServiceComment,
   updateVehicle,
+  updateVehicleStatus,
 } from "../controllers/vehicle.controller.js";
 import {
   createDestination,
@@ -30,6 +31,12 @@ router.put("/destinations/:destinationId", authenticate, updateDestination);
 router.delete("/destinations/:destinationId", authenticate, deleteDestination);
 router.post("/vehicles/:vehicleId/mileage-logs", authenticate, requireFleetAccess, createMileageLog);
 router.post("/vehicles/:vehicleId/service-logs", authenticate, requireFleetAccess, createServiceLog);
+router.patch(
+  "/vehicles/:vehicleId/status",
+  authenticate,
+  requireFleetAccess,
+  updateVehicleStatus
+);
 router.patch(
   "/vehicles/:vehicleId/service-logs/:serviceLogId",
   authenticate,

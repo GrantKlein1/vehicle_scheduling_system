@@ -27,6 +27,11 @@ import { currentUser } from "./config/session.js";
   color: rgb(var(--v-theme-primary));
 }
 
+.v-application .v-card--variant-outlined {
+  color: rgb(var(--v-theme-on-surface));
+  border-color: rgb(var(--v-theme-outline));
+}
+
 /* Primary labeled CTAs — shared size for peer buttons */
 .v-btn.oc-cta {
   font-size: 0.875rem !important;

@@ -4,8 +4,19 @@ export function listReservations() {
   return apiClient.get("reservations");
 }
 
-export function getReservationOptions() {
-  return apiClient.get("reservations/options");
+export function getReservationOptions(params = {}) {
+  const query = {};
+  if (params?.start && params?.end) {
+    query.start = params.start;
+    query.end = params.end;
+  }
+  if (params?.excludeReservationId != null) {
+    query.excludeReservationId = params.excludeReservationId;
+  }
+  return apiClient.get(
+    "reservations/options",
+    Object.keys(query).length > 0 ? { params: query } : undefined
+  );
 }
 
 export function getReservation(id) {

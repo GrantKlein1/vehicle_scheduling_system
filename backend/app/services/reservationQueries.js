@@ -2,12 +2,67 @@ import { Op } from "sequelize";
 import db from "../models/index.js";
 import { isSystemAdmin } from "../authorization/roles.js";
 
+/** Test clock used for time-sensitive checks in NODE_ENV=test; otherwise wall-clock now. */
+export function getCurrentTime() {
+  return process.env.NODE_ENV === "test"
+    ? new Date("2026-10-28T00:00:00Z")
+    : new Date();
+}
+
 /** Feature 6 past-start threshold. Tests use a fixed clock; otherwise now minus 60 seconds. */
 export function getPastThreshold() {
-  const now = new Date();
+  const now = getCurrentTime();
   return process.env.NODE_ENV === "test"
-    ? new Date("2026-10-28T00:00:00Z").getTime()
+    ? now.getTime()
     : now.getTime() - 60000;
+}
+
+/**
+ * Pure status derivation for an approved or in_progress reservation at `now`.
+ * Pending, denied, cancelled, and completed reservations are unchanged.
+ */
+export function statusForReservationWindow(reservation, now = getCurrentTime()) {
+  const current = reservation?.status;
+  if (current !== "approved" && current !== "in_progress") {
+    return current;
+  }
+
+  const nowMs = now instanceof Date ? now.getTime() : new Date(now).getTime();
+  const startMs = new Date(reservation.start).getTime();
+  const endMs = new Date(reservation.end).getTime();
+  if (Number.isNaN(nowMs) || Number.isNaN(startMs) || Number.isNaN(endMs)) {
+    return current;
+  }
+
+  if (nowMs >= endMs) {
+    return "completed";
+  }
+  if (current === "approved" && nowMs >= startMs) {
+    return "in_progress";
+  }
+  return current;
+}
+
+/**
+ * Advance approved/in_progress reservations whose start or end time has passed.
+ * Pending, denied, cancelled, and already completed reservations are left untouched.
+ */
+export async function refreshReservationStatuses(now = getCurrentTime()) {
+  const candidates = await db.reservation.findAll({
+    where: {
+      status: { [Op.in]: ["approved", "in_progress"] },
+    },
+  });
+
+  let updated = 0;
+  for (const reservation of candidates) {
+    const nextStatus = statusForReservationWindow(reservation, now);
+    if (nextStatus && nextStatus !== reservation.status) {
+      await reservation.update({ status: nextStatus });
+      updated += 1;
+    }
+  }
+  return updated;
 }
 
 /**
@@ -67,10 +122,11 @@ export function vehicleIdsOnReservation(reservation) {
   return ids;
 }
 
-/** Pending or approved reservations whose window overlaps [start, end). */
+/** Active (pending, approved, or in_progress) reservations whose window overlaps [start, end). */
 export async function activeReservationsDuring(startDate, endDate, excludeReservationId = null) {
+  await refreshReservationStatuses();
   const where = {
-    status: { [Op.in]: ["pending", "approved"] },
+    status: { [Op.in]: ["pending", "approved", "in_progress"] },
   };
   if (excludeReservationId != null) {
     where.id = { [Op.ne]: excludeReservationId };
@@ -91,15 +147,21 @@ export async function activeReservationsDuring(startDate, endDate, excludeReserv
   });
 }
 
-/** Pending or approved reservations on the vehicle that overlap [start, end). */
+/** Active (pending, approved, or in_progress) reservations on the vehicle that overlap [start, end). */
 export async function findConflicts(vehicleId, startDate, endDate, excludeReservationId = null) {
   const target = Number(vehicleId);
   const overlapping = await activeReservationsDuring(startDate, endDate, excludeReservationId);
   return overlapping.filter((reservation) => vehicleIdsOnReservation(reservation).has(target));
 }
 
-export async function blockedVehicleIdSet(startDate, endDate) {
-  const overlapping = await activeReservationsDuring(startDate, endDate);
+export const UNAVAILABLE_VEHICLE_STATUSES = ["in_repair", "out_of_service"];
+
+export function isVehicleStatusUnavailable(status) {
+  return UNAVAILABLE_VEHICLE_STATUSES.includes(String(status || "").trim().toLowerCase());
+}
+
+export async function blockedVehicleIdSet(startDate, endDate, excludeReservationId = null) {
+  const overlapping = await activeReservationsDuring(startDate, endDate, excludeReservationId);
   const blocked = new Set();
   for (const reservation of overlapping) {
     for (const id of vehicleIdsOnReservation(reservation)) {
@@ -278,6 +340,14 @@ export async function validateReservationInput(body, options = {}) {
   }
 
   for (const vehicle of vehicles) {
+    if (isVehicleStatusUnavailable(vehicle.status)) {
+      return {
+        error: {
+          status: 400,
+          message: "This vehicle is not available for reservation.",
+        },
+      };
+    }
     const conflicts = await findConflicts(
       vehicle.id,
       startDate,

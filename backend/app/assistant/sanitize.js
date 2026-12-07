@@ -91,6 +91,30 @@ export function toServiceLog(log) {
   };
 }
 
+export function toServiceRequestSummary(request) {
+  const vehicle = request.vehicle;
+  const requestor = request.requestor;
+  const closedBy = request.closedBy;
+  const requestorName = `${requestor?.fName || ""} ${requestor?.lName || ""}`.trim();
+  const closedByName = `${closedBy?.fName || ""} ${closedBy?.lName || ""}`.trim();
+  return {
+    id: request.id,
+    reservationId: request.reservationId,
+    vehicleId: request.vehicleId,
+    vehicleName: vehicle ? vehicleDisplayName(vehicle) : null,
+    areaAssigned: vehicle?.areaAssigned ?? null,
+    vehicleStatus: vehicle?.status ?? null,
+    request: request.request,
+    details: request.details ?? null,
+    status: request.status || "open",
+    notes: request.notes ?? null,
+    requestorName: requestorName || null,
+    createdAt: toIso(request.createdAt),
+    closedAt: toIso(request.closedAt),
+    closedByName: closedByName || null,
+  };
+}
+
 export function toDriver(driver) {
   return {
     id: driver.id,

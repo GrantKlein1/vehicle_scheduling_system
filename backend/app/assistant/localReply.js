@@ -10,8 +10,14 @@ const BOOK_FORM_REPLY =
 const MAINTENANCE_PENDING_REPLY =
   "Booked trips and reservations are not available to maintenance in the assistant.";
 
+const REQUESTOR_SERVICE_REPLY =
+  "Open service requests and maintenance queues are visible to administrators and maintenance on the Management page.";
+
 const CHIP_HANDLERS = [
   { chip: "what's still pending", run: handlePending },
+  { chip: "what's on the schedule this week", run: handleWeeklySchedule },
+  { chip: "what service requests are open", run: handleOpenServiceRequests },
+  { chip: "which vehicles need servicing", run: handleOpenServiceRequests },
   { chip: "which vehicles are available", run: handleAvailableVehicles },
   { chip: "which vehicles are in repair", run: handleInRepairVehicles },
   { chip: "who are the valid drivers", run: handleDrivers },
@@ -365,6 +371,7 @@ async function handlePending(user, now) {
   }
   const outcome = await runAllowedTool(user, "list_reservations", {
     status: "pending",
+    order: "asc",
     limit: 50,
   });
   if (!outcome.allowed) {
@@ -375,6 +382,101 @@ async function handlePending(user, now) {
   }
   const rows = Array.isArray(outcome.data) ? outcome.data : [];
   return formatReservations(rows, now, rows.length >= 50);
+}
+
+function currentWeekBoundsChicago(now) {
+  const clock = now instanceof Date ? now : new Date();
+  const ymd = chicagoYmd(clock);
+  const [year, month, day] = ymd.split("-").map(Number);
+  const utcDay = new Date(Date.UTC(year, month - 1, day)).getUTCDay();
+  const sundayUtc = new Date(Date.UTC(year, month - 1, day - utcDay));
+  const saturdayUtc = new Date(Date.UTC(year, month - 1, day - utcDay + 6));
+  const pad = (n) => String(n).padStart(2, "0");
+  const startYmd = `${sundayUtc.getUTCFullYear()}-${pad(sundayUtc.getUTCMonth() + 1)}-${pad(sundayUtc.getUTCDate())}`;
+  const endYmd = `${saturdayUtc.getUTCFullYear()}-${pad(saturdayUtc.getUTCMonth() + 1)}-${pad(saturdayUtc.getUTCDate())}`;
+  return {
+    startMs: new Date(chicagoWallIso(startYmd, 0, 0, 0)).getTime(),
+    endMs: new Date(chicagoWallIso(endYmd, 23, 59, 59)).getTime(),
+  };
+}
+
+async function handleWeeklySchedule(user, now) {
+  if (effectiveRole(user) === "maintenance") {
+    return MAINTENANCE_PENDING_REPLY;
+  }
+  const outcome = await runAllowedTool(user, "list_reservations", {
+    order: "asc",
+    limit: 50,
+  });
+  if (!outcome.allowed) {
+    return null;
+  }
+  if (outcome.error) {
+    return outcome.error;
+  }
+  const { startMs, endMs } = currentWeekBoundsChicago(now);
+  const rows = (Array.isArray(outcome.data) ? outcome.data : []).filter((row) => {
+    if (
+      row.status !== "pending" &&
+      row.status !== "approved" &&
+      row.status !== "in_progress" &&
+      row.status !== "completed"
+    ) {
+      return false;
+    }
+    const rStart = new Date(row.start).getTime();
+    const rEnd = new Date(row.end).getTime();
+    return !Number.isNaN(rStart) && !Number.isNaN(rEnd) && rStart <= endMs && rEnd >= startMs;
+  });
+
+  const noun = rows.length === 1 ? "reservation" : "reservations";
+  const intro = `${rows.length} active ${noun} on this week's schedule.`;
+  if (rows.length === 0) {
+    return intro;
+  }
+  const table = markdownTable(
+    ["status", "vehicle", "destination", "start"],
+    rows.map((row) => [
+      row.status,
+      row.vehicleName,
+      row.destinationName,
+      formatChicagoStart(row.start),
+    ])
+  );
+  return `${intro}\n\n${table}`;
+}
+
+async function handleOpenServiceRequests(user) {
+  if (effectiveRole(user) === "requestor") {
+    return REQUESTOR_SERVICE_REPLY;
+  }
+  const outcome = await runAllowedTool(user, "list_service_requests", {
+    status: "open",
+    limit: 50,
+  });
+  if (!outcome.allowed) {
+    return null;
+  }
+  if (outcome.error) {
+    return outcome.error;
+  }
+  const rows = Array.isArray(outcome.data) ? outcome.data : [];
+  const noun = rows.length === 1 ? "open service request" : "open service requests";
+  const parts = [`${rows.length} ${noun}.`];
+  if (rows.length > 0) {
+    parts.push(
+      markdownTable(
+        ["vehicle", "area", "request", "notes"],
+        rows.map((row) => [
+          row.vehicleName || `Vehicle #${row.vehicleId}`,
+          row.areaAssigned || "",
+          row.request,
+          row.notes || "—",
+        ])
+      )
+    );
+  }
+  return parts.join("\n\n");
 }
 
 async function handleAvailableVehicles(user) {
@@ -560,7 +662,7 @@ async function handleWhyBlocked(user, text, now) {
     return null;
   }
   if (!category) {
-    return "Nothing is free in that window. Vehicles in repair or out of service cannot be booked, and a pending or approved trip can block the rest.";
+    return "Nothing is free in that window. Vehicles in repair or out of service cannot be booked, and a pending, approved, or in-progress trip can block the rest.";
   }
   const result = await tool.handler(user, { ...window, category });
   if (result.status !== 200) {

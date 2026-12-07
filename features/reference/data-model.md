@@ -171,7 +171,7 @@ An area admin must reference an existing area. That rule is enforced in a `users
 |-------|------|-------|
 | `id` | INTEGER PK | Auto-increment |
 | `requestorId` | INTEGER FK | Required, references `users.id` |
-| `status` | STRING(20) | Required. `pending`, `approved`, `denied`, or `cancelled`. Default `pending` |
+| `status` | STRING(20) | Required. `pending`, `approved`, `in_progress`, `completed`, `denied`, or `cancelled`. Default `pending` |
 | `vehicleId` | INTEGER FK | Required, references `vehicles.id` |
 | `vehicleName` | STRING(100) | Required. Snapshot of vehicle year/make/model |
 | `destinationName` | STRING(255) | Required. Destination name from catalog or free-form |
@@ -188,6 +188,22 @@ An area admin must reference an existing area. That rule is enforced in a `users
 | `updatedAt` | DATE | Managed by Sequelize |
 
 Introduced in Feature 6.
+
+### `service_requests`
+
+| Field | Type | Rules |
+|-------|------|-------|
+| `id` | INTEGER PK | Auto-increment |
+| `reservationId` | INTEGER FK | Required, references `reservations.id` |
+| `vehicleId` | INTEGER FK | Required, references `vehicles.id` |
+| `requestorId` | INTEGER FK | Required, references `users.id` |
+| `request` | STRING(120) | Required. Summary of issue |
+| `details` | TEXT | Optional additional information |
+| `status` | STRING(20) | Required. `open` or `closed`. Default `open` |
+| `notes` | TEXT | Optional maintenance/admin notes |
+| `createdAt` | DATE | Managed by Sequelize |
+| `closedAt` | DATE | Nullable timestamp when closed |
+| `closedById` | INTEGER FK | Nullable, references `users.id` |
 
 ### `emails`
 

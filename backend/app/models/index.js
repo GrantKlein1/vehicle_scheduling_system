@@ -60,10 +60,15 @@ db.reservationVehicle.belongsTo(db.vehicle, { foreignKey: "vehicleId" });
 
 db.reservation.hasMany(db.serviceRequest, { foreignKey: "reservationId", onDelete: "CASCADE" });
 db.serviceRequest.belongsTo(db.reservation, { foreignKey: "reservationId" });
-db.vehicle.hasMany(db.serviceRequest, { foreignKey: "vehicleId", onDelete: "CASCADE" });
-db.serviceRequest.belongsTo(db.vehicle, { foreignKey: "vehicleId" });
+db.vehicle.hasMany(db.serviceRequest, {
+  foreignKey: "vehicleId",
+  as: "serviceRequests",
+  onDelete: "CASCADE",
+});
+db.serviceRequest.belongsTo(db.vehicle, { foreignKey: "vehicleId", as: "vehicle" });
 db.user.hasMany(db.serviceRequest, { foreignKey: "requestorId", onDelete: "CASCADE" });
-db.serviceRequest.belongsTo(db.user, { foreignKey: "requestorId" });
+db.serviceRequest.belongsTo(db.user, { foreignKey: "requestorId", as: "requestor" });
+db.serviceRequest.belongsTo(db.user, { foreignKey: "closedById", as: "closedBy" });
 
 db.reservation.hasMany(db.email, { foreignKey: "reservationId", onDelete: "CASCADE" });
 db.email.belongsTo(db.reservation, { foreignKey: "reservationId" });
@@ -174,6 +179,51 @@ db.backfillVehicleStatuses = async () => {
 
   await db.vehicle.update(
     { status: DEFAULT_VEHICLE_STATUS },
+    {
+      where: {
+        [Sequelize.Op.or]: [{ status: null }, { status: "" }],
+      },
+    }
+  );
+};
+
+db.backfillServiceRequestColumns = async () => {
+  const queryInterface = db.sequelize.getQueryInterface();
+  const tables = tableNameList(await queryInterface.showAllTables());
+  if (!tables.includes("service_requests")) {
+    return;
+  }
+
+  const columns = await queryInterface.describeTable("service_requests");
+  const columnNames = Object.keys(columns).map((name) => name.toLowerCase());
+  if (!columnNames.includes("status")) {
+    await queryInterface.addColumn("service_requests", "status", {
+      type: Sequelize.STRING(20),
+      allowNull: false,
+      defaultValue: "open",
+    });
+  }
+  if (!columnNames.includes("notes")) {
+    await queryInterface.addColumn("service_requests", "notes", {
+      type: Sequelize.TEXT,
+      allowNull: true,
+    });
+  }
+  if (!columnNames.includes("closedat")) {
+    await queryInterface.addColumn("service_requests", "closedAt", {
+      type: Sequelize.DATE,
+      allowNull: true,
+    });
+  }
+  if (!columnNames.includes("closedbyid")) {
+    await queryInterface.addColumn("service_requests", "closedById", {
+      type: Sequelize.INTEGER,
+      allowNull: true,
+    });
+  }
+
+  await db.serviceRequest.update(
+    { status: "open" },
     {
       where: {
         [Sequelize.Op.or]: [{ status: null }, { status: "" }],

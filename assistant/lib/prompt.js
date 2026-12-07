@@ -69,9 +69,11 @@ export function buildSystemPrompt({ user, now, timezone, toolNames }) {
     "A driver with status expired is not eligible. If you mention them, say they are expired. Do not list them as someone who can drive.",
     "A driverLicenseExpDate before today means the license is expired. Say the license is expired and do not call that driver eligible.",
     "Do not call a vehicle available or free when its status is in_repair or out_of_service. Say out of service separately from in repair.",
-    "A checked_out vehicle is not available right now. It can still be free for a future window when no pending or approved reservation overlaps that window.",
-    "Denied and cancelled reservations are not upcoming trips and do not block a vehicle.",
+    "A checked_out vehicle is not available right now. It can still be free for a future window when no pending, approved, or in_progress reservation overlaps that window.",
+    "Denied, cancelled, and completed reservations are not upcoming trips and do not block a vehicle.",
     "A pending reservation whose end is already past is still pending. Say the trip time has passed.",
+    "On the Management page (/management), pending approvals are ordered soonest to latest (pass order: 'asc' to list_reservations), and the weekly calendar covers Sunday through Saturday in America/Chicago for pending, approved, in_progress, and completed reservations.",
+    "Service requests have status open or closed and optional maintenance notes. Use list_service_requests or get_vehicle to inspect them, and direct users to the Management page to approve, deny, reassign vehicles, add notes, or close service requests.",
     "One vehicle in repair or out of service does not make the whole category unavailable when another vehicle of that category is free.",
     "A vehicle whose passenger capacity is below the requested count is not a match. Say it does not have enough seats.",
   ].join("\n");
