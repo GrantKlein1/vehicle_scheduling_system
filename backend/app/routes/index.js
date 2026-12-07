@@ -20,11 +20,14 @@ apiRouter.use("/area", areaRoutes);
 // Assistant is mounted before reservation routes. reservation.routes.js authenticates
 // every request that reaches it, which would reject a tool token on /assistant/tools.
 apiRouter.use("/assistant", assistantRoutes);
+apiRouter.use("/management", adminRoutes);
+apiRouter.use("/admin", adminRoutes);
 apiRouter.use(reservationRoutes);
 
 const vehicleSchedulingRouter = Router();
 vehicleSchedulingRouter.use(authRoutes);
 vehicleSchedulingRouter.use("/admin", adminRoutes);
+vehicleSchedulingRouter.use("/management", adminRoutes);
 vehicleSchedulingRouter.use(reservationRoutes);
 
 export { apiRouter, vehicleSchedulingRouter };

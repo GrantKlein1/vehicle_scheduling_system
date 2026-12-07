@@ -239,7 +239,14 @@ describe("Feature 2 — Vehicle Management", () => {
       expect(wrapper.find(".menu-bar__session").text()).toContain("Jane Doe");
       expect(wrapper.find(".menu-bar__signout").text()).toContain("Sign out");
       const labels = wrapper.findAll(".menu-bar__nav .menu-bar__item").map((item) => item.text());
-      expect(labels).toEqual(["Vehicle", "Destination", "Driver", "Area", "Reservation", "Admin"]);
+      expect(labels).toEqual([
+        "Vehicle",
+        "Destination",
+        "Driver",
+        "Area",
+        "Reservation",
+        "Management",
+      ]);
     });
 
     it("Maintenance sees their name and Sign out on the vehicle page", async () => {
@@ -269,20 +276,33 @@ describe("Feature 2 — Vehicle Management", () => {
     });
   });
 });
-describe("Feature 8 — Admin MenuBar integration", () => {
+describe("Feature 8 — Management MenuBar integration", () => {
   beforeEach(() => {
     localStorage.clear();
     clearCurrentUser();
   });
 
-  it("Admin sees Admin nav item in MenuBar", async () => {
+  it("System admin sees Management nav item in MenuBar", async () => {
     const { wrapper } = await mountApp("/", userWithRole("admin"));
-    expect(wrapper.find(".menu-bar__nav").text()).toContain("Admin");
+    expect(wrapper.find(".menu-bar__nav").text()).toContain("Management");
   });
 
-  it("Non-admin does not see Admin nav item in MenuBar", async () => {
+  it("Area admin sees Management nav item in MenuBar", async () => {
+    const { wrapper } = await mountApp(
+      "/",
+      userWithRole("area_admin", { areaId: 5, areaName: "Athletics" })
+    );
+    expect(wrapper.find(".menu-bar__nav").text()).toContain("Management");
+  });
+
+  it("Maintenance sees Management nav item in MenuBar", async () => {
+    const { wrapper } = await mountApp("/", userWithRole("maintenance"));
+    expect(wrapper.find(".menu-bar__nav").text()).toContain("Management");
+  });
+
+  it("Requestor does not see Management nav item in MenuBar", async () => {
     const { wrapper } = await mountApp("/", userWithRole("requestor"));
-    expect(wrapper.find(".menu-bar__nav").text()).not.toContain("Admin");
+    expect(wrapper.find(".menu-bar__nav").text()).not.toContain("Management");
   });
 });
 

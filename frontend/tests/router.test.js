@@ -79,35 +79,50 @@ describe("Feature 2 — Vehicle Management", () => {
     });
   });
 });
-describe("Feature 8 — Admin Page Route Guard", () => {
+describe("Feature 8 — Management Page Route Guard", () => {
   beforeEach(async () => {
     clearCurrentUser();
     await router.push({ name: "login" });
     await router.isReady();
   });
 
-  it("Requestor is blocked from the admin page", async () => {
+  it("Requestor is blocked from the management page", async () => {
     setCurrentUser({
       ...signedInUser,
       role: "requestor",
     });
 
-    await router.push("/admin");
+    await router.push("/management");
     await router.isReady();
 
     expect(router.currentRoute.value.name).toBe("home");
   });
 
-  it("Maintenance is blocked from the admin page", async () => {
+  it("Maintenance can access the management page", async () => {
     setCurrentUser({
       ...signedInUser,
       role: "maintenance",
     });
 
+    await router.push("/management");
+    await router.isReady();
+
+    expect(router.currentRoute.value.name).toBe("management");
+  });
+
+  it("Area admin can access the management page and /admin redirects", async () => {
+    setCurrentUser({
+      ...signedInUser,
+      role: "area_admin",
+      areaId: 1,
+      areaName: "Athletics",
+    });
+
     await router.push("/admin");
     await router.isReady();
 
-    expect(router.currentRoute.value.name).toBe("home");
+    expect(router.currentRoute.value.name).toBe("management");
+    expect(router.currentRoute.value.path).toBe("/management");
   });
 });
 

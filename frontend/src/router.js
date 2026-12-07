@@ -2,7 +2,7 @@ import { createRouter, createWebHistory } from "vue-router";
 import Home from "./views/Home.vue";
 import Login from "./views/Login.vue";
 import Vehicles from "./views/Vehicles.vue";
-import Admin from "./views/Admin.vue";
+import Management from "./views/Management.vue";
 import Drivers from "./views/Drivers.vue";
 import Destinations from "./views/Destinations.vue";
 import Areas from "./views/Areas.vue";
@@ -29,9 +29,13 @@ const router = createRouter({
       component: Vehicles,
     },
     {
+      path: "/management",
+      name: "management",
+      component: Management,
+    },
+    {
       path: "/admin",
-      name: "admin",
-      component: Admin,
+      redirect: { name: "management" },
     },
     {
       path: "/driver",
@@ -105,11 +109,11 @@ router.beforeEach((to) => {
       return { name: "home" };
     }
   }
-  if (to.name === "admin") {
+  if (to.name === "management") {
     if (!signedIn) {
       return { name: "login" };
     }
-    if (!isSystemAdmin(user)) {
+    if (!isAnyAdmin(user) && user.role !== ROLES.MAINTENANCE) {
       return { name: "home" };
     }
   }

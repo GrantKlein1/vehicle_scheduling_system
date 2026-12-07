@@ -142,4 +142,23 @@ describe("Reservation service requests", () => {
 
     expect(await db.serviceRequest.count()).toBe(0);
   });
+
+  it("accepts service requests for in_progress and completed reservations", async () => {
+    const { token, user } = await signIn("requestor");
+    const vehicle = await createTestVehicle();
+    const inProgress = await createReservation(user, vehicle, { status: "in_progress" });
+    const completed = await createReservation(user, vehicle, { status: "completed" });
+
+    const resInProgress = await request(app)
+      .post(`/vehicleScheduling/reservations/${inProgress.id}/service-requests`)
+      .set("Authorization", `Bearer ${token}`)
+      .send({ vehicleId: vehicle.id, request: "Low tire pressure" });
+    expect(resInProgress.status).toBe(201);
+
+    const resCompleted = await request(app)
+      .post(`/vehicleScheduling/reservations/${completed.id}/service-requests`)
+      .set("Authorization", `Bearer ${token}`)
+      .send({ vehicleId: vehicle.id, request: "Oil change needed" });
+    expect(resCompleted.status).toBe(201);
+  });
 });

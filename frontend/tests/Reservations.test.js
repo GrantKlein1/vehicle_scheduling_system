@@ -467,5 +467,102 @@ describe("Feature 6 — Reservation Management Frontend", () => {
     expect(wrapper.vm.canChangeVehicles).toBe(false);
     expect(wrapper.text()).not.toContain("Save vehicles");
   });
+
+  it("omits the subtitle description line under the page header", async () => {
+    const wrapper = mountView();
+    await wrapper.vm.$nextTick();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+
+    expect(wrapper.text()).toContain("Vehicle Reservations");
+    expect(wrapper.text()).not.toContain(
+      "Book, review, and manage campus vehicle reservations"
+    );
+  });
+
+  it("Filters and displays In Progress and Completed reservations without manual start/complete buttons", async () => {
+    reservationServices.listReservations.mockResolvedValue({
+      data: [
+        sampleReservations[0],
+        sampleReservations[1],
+        {
+          ...sampleReservations[1],
+          id: 3,
+          status: "in_progress",
+          destinationName: "Midtown Trip",
+        },
+        {
+          ...sampleReservations[1],
+          id: 4,
+          status: "completed",
+          destinationName: "Norman Trip",
+        },
+      ],
+    });
+
+    const wrapper = mountView();
+    await wrapper.vm.$nextTick();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+
+    expect(wrapper.text()).toContain("In Progress");
+    expect(wrapper.text()).toContain("Completed");
+    expect(wrapper.text()).not.toContain("Start Trip");
+    expect(wrapper.text()).not.toContain("Complete Trip");
+
+    wrapper.vm.statusFilter = "in_progress";
+    await wrapper.vm.$nextTick();
+    expect(wrapper.text()).toContain("Midtown Trip");
+    expect(wrapper.text()).not.toContain("Edmond High School");
+    expect(wrapper.vm.canCancel).toBe(false);
+    expect(wrapper.vm.canChangeVehicles).toBe(false);
+
+    wrapper.vm.statusFilter = "completed";
+    await wrapper.vm.$nextTick();
+    expect(wrapper.text()).toContain("Norman Trip");
+    expect(wrapper.vm.canCancel).toBe(false);
+    expect(wrapper.vm.canChangeVehicles).toBe(false);
+  });
+
+  it("Omits in_repair, out_of_service, and window-conflicted vehicles from create and edit options", async () => {
+    reservationServices.getReservationOptions.mockImplementation(async (params) => {
+      const all = [
+        { id: 1, make: "Ford", model: "Transit", year: 2022, areaAssigned: "Athletics", category: "Van", status: "in_repair" },
+        { id: 2, make: "Chevy", model: "Malibu", year: 2023, areaAssigned: "Athletics", category: "Car", status: "out_of_service" },
+        { id: 3, make: "Toyota", model: "Sienna", year: 2024, areaAssigned: "Athletics", category: "Van", status: "available" },
+        { id: 4, make: "Honda", model: "Odyssey", year: 2024, areaAssigned: "Athletics", category: "Van", status: "available" },
+      ];
+      if (params?.start && params?.end && !params?.excludeReservationId) {
+        return {
+          data: {
+            vehicles: [all[3]],
+            areas: [{ id: 1, name: "Athletics" }],
+          },
+        };
+      }
+      return {
+        data: {
+          vehicles: all,
+          areas: [{ id: 1, name: "Athletics" }],
+        },
+      };
+    });
+
+    const wrapper = mountView();
+    await wrapper.vm.$nextTick();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+
+    expect(wrapper.vm.vehicleChoices.map((v) => v.id)).toEqual([3, 4]);
+    expect(wrapper.vm.editVehicleChoices.map((v) => v.id)).toEqual([3, 4]);
+
+    wrapper.vm.openCreateDialog();
+    expect(wrapper.vm.reservationForm.vehicleIds).toEqual([3]);
+
+    wrapper.vm.reservationForm.start = "2026-11-10T08:00";
+    wrapper.vm.reservationForm.end = "2026-11-10T12:00";
+    await wrapper.vm.$nextTick();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+
+    expect(wrapper.vm.vehicleChoices.map((v) => v.id)).toEqual([4]);
+    expect(wrapper.vm.reservationForm.vehicleIds).toEqual([]);
+  });
 });
 

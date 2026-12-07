@@ -1,4 +1,11 @@
-export const RESERVATION_STATUSES = ["pending", "approved", "denied", "cancelled"];
+export const RESERVATION_STATUSES = [
+  "pending",
+  "approved",
+  "in_progress",
+  "completed",
+  "denied",
+  "cancelled",
+];
 
 export default (sequelize, Sequelize) => {
   const Reservation = sequelize.define(

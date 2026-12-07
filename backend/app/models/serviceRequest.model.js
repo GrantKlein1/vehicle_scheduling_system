@@ -1,3 +1,5 @@
+export const SERVICE_REQUEST_STATUSES = ["open", "closed"];
+
 export default (sequelize, Sequelize) => {
   const ServiceRequest = sequelize.define(
     "serviceRequest",
@@ -26,6 +28,30 @@ export default (sequelize, Sequelize) => {
       details: {
         type: Sequelize.TEXT,
         allowNull: true,
+      },
+      status: {
+        type: Sequelize.STRING(20),
+        allowNull: false,
+        defaultValue: "open",
+        validate: {
+          isIn: [SERVICE_REQUEST_STATUSES],
+        },
+      },
+      notes: {
+        type: Sequelize.TEXT,
+        allowNull: true,
+      },
+      closedAt: {
+        type: Sequelize.DATE,
+        allowNull: true,
+      },
+      closedById: {
+        type: Sequelize.INTEGER,
+        allowNull: true,
+        references: {
+          model: "users",
+          key: "id",
+        },
       },
     },
     {

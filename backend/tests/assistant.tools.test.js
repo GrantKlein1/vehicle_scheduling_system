@@ -119,7 +119,7 @@ describe("Feature 9 — AI Assistant", () => {
 
   describe("US-9.1", () => {
     it("Requestor tool call returns only own reservations", async () => {
-      const info = jest.spyOn(logger, "info").mockImplementation(() => {});
+      const info = jest.spyOn(logger, "info").mockImplementation(() => { });
       const { user: jane } = await signIn("requestor", {
         fName: "Jane",
         lName: "Doe",
@@ -546,7 +546,13 @@ describe("Feature 9 — AI Assistant", () => {
       const { user } = await signIn("maintenance", { fName: "Morgan", lName: "Maint" });
       const names = manifestForRole(user).map((entry) => entry.name);
       expect(names).not.toContain("list_reservations");
-      expect(names).toEqual(["list_vehicles", "get_vehicle", "list_drivers", "list_destinations"]);
+      expect(names).toEqual([
+        "list_vehicles",
+        "get_vehicle",
+        "list_service_requests",
+        "list_drivers",
+        "list_destinations",
+      ]);
 
       const res = await tool(signToolToken(user.id)).post("list_reservations").send({});
       expect(res.status).toBe(403);
@@ -964,7 +970,7 @@ describe("Feature 9 — AI Assistant", () => {
       const badStatus = await tool(token).post("list_reservations").send({ status: "booked" });
       expect(badStatus.status).toBe(400);
       expect(badStatus.body).toEqual({
-        message: "Status must be pending, approved, denied, or cancelled.",
+        message: "Status must be pending, approved, in_progress, completed, denied, or cancelled.",
       });
 
       const zero = await tool(token).post("list_reservations").send({ limit: 0 });
@@ -1074,6 +1080,70 @@ describe("Feature 9 — AI Assistant", () => {
       expect(maintenance.status).toBe(200);
       expect(requestor.body.map((row) => row.name)).toEqual(["Valid Driver"]);
       expect(maintenance.body.map((row) => row.name)).toEqual(["Valid Driver"]);
+    });
+
+    it("list_service_requests scopes by role and list_reservations supports asc ordering", async () => {
+      const athletics = await createArea("Athletics");
+      await createArea("Support Central");
+      const { user: jane } = await signIn("requestor");
+      const { user: areaAdmin } = await signIn("area_admin", { areaId: athletics.id });
+      const { user: maint } = await signIn("maintenance");
+
+      const athVan = await createVehicle({ areaAssigned: "Athletics" });
+      const supVan = await createVehicle({
+        areaAssigned: "Support Central",
+        make: "Chevy",
+        model: "Express",
+      });
+
+      const r1 = await createReservation(jane, athVan, {
+        destinationName: "First Stop",
+        start: new Date("2026-12-10T09:00:00Z"),
+        end: new Date("2026-12-10T11:00:00Z"),
+        areaName: "Athletics",
+      });
+      const r2 = await createReservation(jane, supVan, {
+        destinationName: "Second Stop",
+        start: new Date("2026-12-12T09:00:00Z"),
+        end: new Date("2026-12-12T11:00:00Z"),
+        areaName: "Support Central",
+      });
+
+      await db.serviceRequest.create({
+        reservationId: r1.id,
+        vehicleId: athVan.id,
+        requestorId: jane.id,
+        request: "Headlight out",
+        status: "open",
+      });
+      await db.serviceRequest.create({
+        reservationId: r2.id,
+        vehicleId: supVan.id,
+        requestorId: jane.id,
+        request: "Oil change",
+        status: "closed",
+      });
+
+      const reqDenied = await tool(signToolToken(jane.id)).post("list_service_requests").send({});
+      expect(reqDenied.status).toBe(403);
+
+      const maintAll = await tool(signToolToken(maint.id)).post("list_service_requests").send({});
+      expect(maintAll.status).toBe(200);
+      expect(maintAll.body).toHaveLength(2);
+      expect(maintAll.body[0].request).toBe("Headlight out");
+
+      const areaOnly = await tool(signToolToken(areaAdmin.id))
+        .post("list_service_requests")
+        .send({ areaName: "Support Central" });
+      expect(areaOnly.status).toBe(200);
+      expect(areaOnly.body).toHaveLength(1);
+      expect(areaOnly.body[0].request).toBe("Headlight out");
+
+      const ascRes = await tool(signToolToken(jane.id))
+        .post("list_reservations")
+        .send({ order: "asc" });
+      expect(ascRes.status).toBe(200);
+      expect(ascRes.body.map((r) => r.destinationName)).toEqual(["First Stop", "Second Stop"]);
     });
   });
 });

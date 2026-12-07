@@ -1,7 +1,12 @@
 import { Op } from "sequelize";
+import { isAnyAdmin, isAreaAdmin } from "../authorization/roles.js";
 import logger from "../config/logger.js";
 import db from "../models/index.js";
-import { reservationScopeWhere, vehicleDisplayName } from "../services/reservationQueries.js";
+import {
+  refreshReservationStatuses,
+  reservationScopeWhere,
+  vehicleDisplayName,
+} from "../services/reservationQueries.js";
 
 const MAX_ROWS = 8;
 const WINDOW_MS = 24 * 60 * 60 * 1000;
@@ -31,24 +36,29 @@ function upcomingItem(reservation) {
 }
 
 async function maintenanceBrief() {
-  const vehicles = await db.vehicle.findAll({
-    where: { status: { [Op.in]: ["in_repair", "out_of_service"] } },
-    order: [
-      ["make", "ASC"],
-      ["model", "ASC"],
-      ["id", "ASC"],
-    ],
-    limit: MAX_ROWS,
-  });
+  const [vehicles, openServiceRequestCount] = await Promise.all([
+    db.vehicle.findAll({
+      where: { status: { [Op.in]: ["in_repair", "out_of_service"] } },
+      order: [
+        ["make", "ASC"],
+        ["model", "ASC"],
+        ["id", "ASC"],
+      ],
+      limit: MAX_ROWS,
+    }),
+    db.serviceRequest.count({ where: { status: "open" } }),
+  ]);
   return {
     repair: vehicles.map((vehicle) => ({
       name: vehicleDisplayName(vehicle),
       status: vehicle.status,
     })),
+    openServiceRequestCount,
   };
 }
 
 async function reservationBrief(user) {
+  await refreshReservationStatuses();
   const scope = reservationScopeWhere(user);
   const now = new Date();
   const windowEnd = new Date(now.getTime() + WINDOW_MS);
@@ -73,10 +83,27 @@ async function reservationBrief(user) {
     limit: MAX_ROWS,
   });
 
-  return {
+  const body = {
     pendingCount,
     upcoming: upcomingRows.map(upcomingItem),
   };
+
+  if (isAnyAdmin(user)) {
+    const vehicleWhere = isAreaAdmin(user) ? { areaAssigned: user.areaName } : {};
+    body.openServiceRequestCount = await db.serviceRequest.count({
+      where: { status: "open" },
+      include: [
+        {
+          model: db.vehicle,
+          as: "vehicle",
+          attributes: [],
+          ...(Object.keys(vehicleWhere).length > 0 ? { where: vehicleWhere, required: true } : {}),
+        },
+      ],
+    });
+  }
+
+  return body;
 }
 
 export async function deskBrief(req, res) {
