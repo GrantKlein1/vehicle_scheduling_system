@@ -1,5 +1,5 @@
 import { flushPromises } from "@vue/test-utils";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import Management from "../src/views/Management.vue";
 import { clearCurrentUser, setCurrentUser } from "../src/config/session.js";
 import {
@@ -56,6 +56,21 @@ function currentWeekIso(hourOffset = 10) {
 }
 
 describe("Feature 8 — Management Page View", () => {
+  const mountedWrappers = [];
+
+  async function mountManagement(router) {
+    const result = await mountWithPlugins(Management, { router });
+    mountedWrappers.push(result.wrapper);
+    return result;
+  }
+
+  afterEach(() => {
+    while (mountedWrappers.length > 0) {
+      mountedWrappers.pop().unmount();
+    }
+    document.body.innerHTML = "";
+  });
+
   beforeEach(() => {
     vi.clearAllMocks();
     clearCurrentUser();
@@ -202,7 +217,7 @@ describe("Feature 8 — Management Page View", () => {
     });
 
     const router = await createTestRouter("/management");
-    const { wrapper } = await mountWithPlugins(Management, { router });
+    const { wrapper } = await mountManagement(router);
     await flushPromises();
 
     expect(getManagementSchedule).toHaveBeenCalledTimes(1);
@@ -288,7 +303,7 @@ describe("Feature 8 — Management Page View", () => {
     getMaintenanceOverview.mockResolvedValue({ vehicles: [] });
 
     const router = await createTestRouter("/management");
-    const { wrapper } = await mountWithPlugins(Management, { router });
+    const { wrapper } = await mountManagement(router);
     await flushPromises();
 
     const calendarTab = wrapper
@@ -338,7 +353,7 @@ describe("Feature 8 — Management Page View", () => {
     });
 
     const router = await createTestRouter("/management");
-    const { wrapper } = await mountWithPlugins(Management, { router });
+    const { wrapper } = await mountManagement(router);
     await flushPromises();
 
     expect(getManagementSchedule).not.toHaveBeenCalled();
@@ -411,7 +426,7 @@ describe("Feature 8 — Management Page View", () => {
     });
 
     const router = await createTestRouter("/management");
-    const { wrapper } = await mountWithPlugins(Management, { router });
+    const { wrapper } = await mountManagement(router);
     await flushPromises();
 
     expect(wrapper.text()).toContain("42,150 mi");
@@ -468,7 +483,7 @@ describe("Feature 8 — Management Page View", () => {
     });
 
     const router = await createTestRouter("/management");
-    const { wrapper } = await mountWithPlugins(Management, { router });
+    const { wrapper } = await mountManagement(router);
     await flushPromises();
 
     const allChip = wrapper.findAll(".v-chip").find((c) => c.text().includes("All Vehicles"));
@@ -551,7 +566,7 @@ describe("Feature 8 — Management Page View", () => {
     });
 
     const router = await createTestRouter("/management?tab=pending");
-    const { wrapper } = await mountWithPlugins(Management, { router });
+    const { wrapper } = await mountManagement(router);
     await flushPromises();
 
     expect(wrapper.text()).toContain("2022 Ford Transit · In Repair");
@@ -565,8 +580,10 @@ describe("Feature 8 — Management Page View", () => {
 
     const maintTab = wrapper.findAll("button").find((btn) => btn.text().includes("Maintenance"));
     await maintTab.trigger("click");
+    await vi.waitFor(() => {
+      expect(router.currentRoute.value.query.tab).toBe("maintenance");
+    });
     await flushPromises();
-    expect(router.currentRoute.value.query.tab).toBe("maintenance");
 
     const closeBtn = wrapper.findAll("button").find((btn) => btn.text().includes("Close Request"));
     await closeBtn.trigger("click");
@@ -621,7 +638,7 @@ describe("Feature 8 — Management Page View", () => {
     getMaintenanceOverview.mockResolvedValue({ vehicles: [] });
 
     const router = await createTestRouter("/management?tab=pending");
-    const { wrapper } = await mountWithPlugins(Management, { router });
+    const { wrapper } = await mountManagement(router);
     await flushPromises();
 
     // Reason and notes are not dumped inline on the card itself
@@ -739,7 +756,7 @@ describe("Feature 8 — Management Page View", () => {
     getMaintenanceOverview.mockResolvedValue({ vehicles: [] });
 
     const router = await createTestRouter("/management?tab=pending");
-    const { wrapper } = await mountWithPlugins(Management, { router });
+    const { wrapper } = await mountManagement(router);
     await flushPromises();
 
     const pendingTab = wrapper.findComponent({ name: "PendingReservationsTab" });
@@ -843,7 +860,7 @@ describe("Feature 8 — Management Page View", () => {
     getMaintenanceOverview.mockResolvedValue({ vehicles: [] });
 
     const router = await createTestRouter("/management?tab=pending");
-    const { wrapper } = await mountWithPlugins(Management, { router });
+    const { wrapper } = await mountManagement(router);
     await flushPromises();
 
     const pendingTab = wrapper.findComponent({ name: "PendingReservationsTab" });

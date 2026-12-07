@@ -405,12 +405,37 @@ describe("Feature 6 — Reservation Management Frontend", () => {
     expect(wrapper.vm.COMMON_SERVICE_REQUESTS).toContain("Check engine light on");
   });
 
-  it("System admin does not see service request buttons", async () => {
+  it("System admin does not see service request buttons on another user's reservation", async () => {
     const wrapper = mountView();
     await wrapper.vm.$nextTick();
     await new Promise((resolve) => setTimeout(resolve, 50));
 
     expect(wrapper.text()).not.toContain("Request service");
+  });
+
+  it("Admin sees service request button on their own approved reservation", async () => {
+    reservationServices.listReservations.mockResolvedValue({
+      data: [
+        {
+          ...sampleReservations[1],
+          requestorId: 1,
+        },
+        {
+          ...sampleReservations[1],
+          id: 3,
+          requestorId: 10,
+        },
+      ],
+    });
+
+    const wrapper = mountView();
+    await wrapper.vm.$nextTick();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+
+    const buttons = wrapper.findAll("button").filter((button) => button.text().includes("Request service"));
+    expect(buttons).toHaveLength(2);
+    expect(wrapper.vm.canRequestService({ ...sampleReservations[1], requestorId: 1 })).toBe(true);
+    expect(wrapper.vm.canRequestService({ ...sampleReservations[1], requestorId: 10 })).toBe(false);
   });
 
   it("Requestor submits a custom service request for one vehicle", async () => {

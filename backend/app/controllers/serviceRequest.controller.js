@@ -12,10 +12,6 @@ const DETAILS_MAX = 2000;
 
 export async function createServiceRequest(req, res) {
   try {
-    if (req.user.role !== "requestor") {
-      return res.status(403).json({ message: "Requestor role required." });
-    }
-
     await refreshReservationStatuses();
     const reservation = await loadReservation(req.params.id);
     if (!reservation || reservation.requestorId !== req.user.id) {

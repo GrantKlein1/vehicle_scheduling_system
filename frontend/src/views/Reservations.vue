@@ -159,7 +159,8 @@ function vehiclesOnReservation(reservation) {
 }
 
 function canRequestService(reservation) {
-  if (currentUser.value?.role !== "requestor" || !reservation) {
+  const currentUserId = currentUser.value?.userId ?? currentUser.value?.id;
+  if (currentUserId == null || !reservation || reservation.requestorId !== currentUserId) {
     return false;
   }
   const status = reservation.status?.toLowerCase();

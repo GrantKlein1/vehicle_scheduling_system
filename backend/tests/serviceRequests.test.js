@@ -107,7 +107,7 @@ describe("Reservation service requests", () => {
     expect(res.body.details).toBeNull();
   });
 
-  it("rejects a pending reservation, another requestor, a non-requestor, and a vehicle that is not on the trip", async () => {
+  it("rejects a pending reservation, another user, and a vehicle that is not on the trip", async () => {
     const owner = await signIn("requestor");
     const other = await signIn("requestor");
     const admin = await signIn("system_admin");
@@ -132,7 +132,7 @@ describe("Reservation service requests", () => {
       .post(`/vehicleScheduling/reservations/${approved.id}/service-requests`)
       .set("Authorization", `Bearer ${admin.token}`)
       .send({ vehicleId: vehicle.id, request: "Flat tire" });
-    expect(adminRes.status).toBe(403);
+    expect(adminRes.status).toBe(404);
 
     const wrongVehicle = await request(app)
       .post(`/vehicleScheduling/reservations/${approved.id}/service-requests`)
@@ -141,6 +141,21 @@ describe("Reservation service requests", () => {
     expect(wrongVehicle.status).toBe(400);
 
     expect(await db.serviceRequest.count()).toBe(0);
+  });
+
+  it("allows an admin who made the reservation to create a service request", async () => {
+    const admin = await signIn("system_admin");
+    const vehicle = await createTestVehicle();
+    const reservation = await createReservation(admin.user, vehicle, { status: "approved" });
+
+    const res = await request(app)
+      .post(`/vehicleScheduling/reservations/${reservation.id}/service-requests`)
+      .set("Authorization", `Bearer ${admin.token}`)
+      .send({ vehicleId: vehicle.id, request: "Brake noise or vibration" });
+
+    expect(res.status).toBe(201);
+    expect(res.body.requestorId).toBe(admin.user.id);
+    expect(res.body.request).toBe("Brake noise or vibration");
   });
 
   it("accepts service requests for in_progress and completed reservations", async () => {

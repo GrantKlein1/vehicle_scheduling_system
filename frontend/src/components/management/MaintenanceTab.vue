@@ -81,7 +81,6 @@ const scopeCounts = computed(() => {
   const list = areaScopedVehicles.value;
   return {
     needs_service: list.filter((v) => v.needsServicing).length,
-    open_requests: list.filter((v) => Number(v.openServiceRequestCount) > 0).length,
     repair_status: list.filter(
       (v) => v.status === "in_repair" || v.status === "out_of_service"
     ).length,
@@ -111,9 +110,6 @@ const filteredVehicles = computed(() => {
     }
 
     if (scopeFilter.value === "needs_service" && !vehicle.needsServicing) {
-      return false;
-    }
-    if (scopeFilter.value === "open_requests" && Number(vehicle.openServiceRequestCount) === 0) {
       return false;
     }
     if (
@@ -467,9 +463,6 @@ async function confirmPostServiceUpdate() {
         >
           <v-chip value="needs_service" filter variant="tonal">
             Needs Servicing ({{ scopeCounts.needs_service }})
-          </v-chip>
-          <v-chip value="open_requests" filter variant="tonal">
-            Open Requests ({{ scopeCounts.open_requests }})
           </v-chip>
           <v-chip value="repair_status" filter variant="tonal">
             In Repair / Out of Service ({{ scopeCounts.repair_status }})
