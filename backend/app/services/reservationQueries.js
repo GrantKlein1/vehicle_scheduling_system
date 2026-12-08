@@ -354,9 +354,21 @@ function driverCategoryError(driver, vehicles) {
   return null;
 }
 
+function emailsFromInput(value) {
+  if (value == null || value === "") {
+    return [];
+  }
+  return String(value)
+    .split(",")
+    .map((part) => part.trim())
+    .filter(Boolean);
+}
+
 async function resolveReservationDrivers(source, vehicles) {
   const selections = [];
   if (Array.isArray(source.driverIds)) {
+    const emails = emailsFromInput(source.driverEmail);
+    let emailIndex = 0;
     for (const item of source.driverIds) {
       if (item == null || item === "" || item === 0) {
         continue;
@@ -366,7 +378,8 @@ async function resolveReservationDrivers(source, vehicles) {
         return { error: { status: 404, message: "Driver not found." } };
       }
       if (!selections.some((row) => row.id === id)) {
-        selections.push({ id, email: "" });
+        selections.push({ id, email: emails[emailIndex] || "" });
+        emailIndex += 1;
       }
     }
   } else if (source.driverId || source.driverName || source.driverEmail) {

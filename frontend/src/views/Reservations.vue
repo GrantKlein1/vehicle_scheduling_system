@@ -342,6 +342,7 @@ const reservationForm = ref({
   end: "",
   areaName: "",
   driverIds: [],
+  driverEmail: "",
   passengers: 1,
   purpose: "",
   notes: "",
@@ -441,6 +442,7 @@ function openCreateDialog() {
     end: "",
     areaName: first?.areaAssigned || currentUser.value?.areaName || "",
     driverIds: [],
+    driverEmail: "",
     passengers: 1,
     purpose: "",
     notes: "",
@@ -470,6 +472,21 @@ function selectedVehicleIds() {
     return [reservationForm.value.vehicleId];
   }
   return [];
+}
+
+function syncDriverEmails(ids) {
+  const selectedIds = Array.isArray(ids) ? ids : [];
+  const emails = [];
+  for (const id of selectedIds) {
+    const driver = validDrivers.value.find((item) => item.id === id);
+    const email = driver?.email ? String(driver.email).trim() : "";
+    if (email) {
+      emails.push(email);
+    }
+  }
+  if (emails.length > 0) {
+    reservationForm.value.driverEmail = emails.join(", ");
+  }
 }
 
 function onVehicleChange() {
@@ -523,14 +540,20 @@ async function handleCreateReservation() {
   const driverIds = Array.isArray(reservationForm.value.driverIds)
     ? reservationForm.value.driverIds
     : [];
+  const driverEmail = String(reservationForm.value.driverEmail || "").trim();
   const payload = {
     ...reservationForm.value,
     vehicleIds,
     vehicleId: vehicleIds[0] ?? null,
-    driverIds,
+    driverEmail: driverEmail || null,
     destinationName: dest,
     passengers: parseInt(reservationForm.value.passengers, 10) || 1,
   };
+  if (driverIds.length > 0) {
+    payload.driverIds = driverIds;
+  } else {
+    delete payload.driverIds;
+  }
 
   try {
     const res = await createReservation(payload);
@@ -1082,6 +1105,16 @@ onMounted(async () => {
             chips
             closable-chips
             clearable
+            variant="outlined"
+            class="mb-3"
+            @update:model-value="syncDriverEmails"
+          />
+
+          <v-text-field
+            v-model="reservationForm.driverEmail"
+            label="Driver Email"
+            hint="Optional. For more than one driver, separate addresses with commas in the same order."
+            persistent-hint
             variant="outlined"
             class="mb-3"
           />
