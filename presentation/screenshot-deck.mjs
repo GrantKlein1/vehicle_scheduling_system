@@ -29,6 +29,27 @@ await page.setViewportSize({ width: 1920, height: 1080 });
 
 for (let i = 1; i <= TOTAL; i += 1) {
   await page.goto(`${fileUrl}#${i}`, { waitUntil: "load" });
+  if (i >= 4 && i <= 6) {
+    await page
+      .locator(".slide.is-active .flow-shot")
+      .first()
+      .waitFor({ state: "visible", timeout: 10000 });
+    await page.evaluate(() => {
+      const imgs = document.querySelectorAll(".slide.is-active .flow-shot");
+      return Promise.all(
+        [...imgs].map(
+          (img) =>
+            new Promise((resolve) => {
+              if (img.complete && img.naturalWidth > 0) resolve();
+              else {
+                img.addEventListener("load", () => resolve(), { once: true });
+                img.addEventListener("error", () => resolve(), { once: true });
+              }
+            })
+        )
+      );
+    });
+  }
   await page.waitForTimeout(200);
   const out = path.join(previewDir, `slide-${String(i).padStart(2, "0")}.png`);
   await page.locator("#stage").screenshot({ path: out });
@@ -54,7 +75,7 @@ const fontSizes = await page.evaluate(() => {
   const title = px(document.querySelector(".slide.is-active .slide-title"));
   const body = px(document.querySelector(".slide.is-active .lines-3 p"));
   pickSlide(4);
-  const mockItem = px(document.querySelector(".slide.is-active .mock-list-item"));
+  const flowShot = px(document.querySelector(".slide.is-active .flow-shot"));
   const mockCaption = px(document.querySelector(".slide.is-active .flow-caption"));
   pickSlide(7);
   const diagLabel = px(document.querySelector(".slide.is-active .ht"));
@@ -65,7 +86,7 @@ const fontSizes = await page.evaluate(() => {
     stageWrapScale: scale,
     slide2TitlePx: title,
     slide2BodyPx: body,
-    slide4MockTextPx: mockItem,
+    slide4FlowShotWidthPx: flowShot,
     slide4CaptionPx: mockCaption,
     slide7DiagramTitlePx: diagLabel,
     slide9BulletPx: bullet,
