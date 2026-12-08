@@ -177,7 +177,7 @@ They do **not** authorize new scope — implement only from `features/feature-*.
 | `destinationName` is trimmed and at most 255 characters | Reservation create and `draft_reservation` | Feature 6, Feature 9 |
 | `start` time cannot be in the past (`400`). `end` time must be after `start` time (`400`) | Reservation controller | Feature 6 |
 | Requested vehicle must not conflict with an overlapping `pending`, `approved`, or `in_progress` reservation | Reservation controller conflict check | Feature 6 |
-| Selected driver must be approved for the category of the requested vehicle | Driver check in controller | Feature 6 |
+| Selected drivers must be approved for every vehicle category on the reservation. An expired driver is rejected. `driverIds` assigns more than one driver; `driverName` still assigns one | Reservation create | Feature 6 |
 | Listing reservations is scoped: `requestor` sees only own reservations; `area_admin` sees reservations for their area; `system_admin` sees all reservations; `maintenance` receives `403` | `GET /vehicleScheduling/reservations` | Feature 6 |
 | System admins and authorized area admins can approve pending reservations | `POST /vehicleScheduling/reservations/:id/approve` | Feature 6 |
 | System admins and authorized area admins can deny pending reservations with a required reason | `POST /vehicleScheduling/reservations/:id/deny` | Feature 6 |

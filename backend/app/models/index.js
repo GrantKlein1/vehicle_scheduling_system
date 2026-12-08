@@ -17,6 +17,7 @@ import mileageLogModel from "./mileageLog.model.js";
 import serviceLogModel from "./serviceLog.model.js";
 import reservationModel from "./reservation.model.js";
 import reservationVehicleModel from "./reservationVehicle.model.js";
+import reservationDriverModel from "./reservationDriver.model.js";
 import serviceRequestModel from "./serviceRequest.model.js";
 import emailModel from "./email.model.js";
 
@@ -33,6 +34,7 @@ db.mileageLog = mileageLogModel(sequelize, Sequelize);
 db.serviceLog = serviceLogModel(sequelize, Sequelize);
 db.reservation = reservationModel(sequelize, Sequelize);
 db.reservationVehicle = reservationVehicleModel(sequelize, Sequelize);
+db.reservationDriver = reservationDriverModel(sequelize, Sequelize);
 db.serviceRequest = serviceRequestModel(sequelize, Sequelize);
 db.email = emailModel(sequelize, Sequelize);
 
@@ -57,6 +59,18 @@ db.vehicle.hasMany(db.reservationVehicle, {
   onDelete: "RESTRICT",
 });
 db.reservationVehicle.belongsTo(db.vehicle, { foreignKey: "vehicleId" });
+
+db.reservation.hasMany(db.reservationDriver, {
+  foreignKey: "reservationId",
+  as: "assignedDrivers",
+  onDelete: "CASCADE",
+});
+db.reservationDriver.belongsTo(db.reservation, { foreignKey: "reservationId" });
+db.driver.hasMany(db.reservationDriver, {
+  foreignKey: "driverId",
+  onDelete: "SET NULL",
+});
+db.reservationDriver.belongsTo(db.driver, { foreignKey: "driverId" });
 
 db.reservation.hasMany(db.serviceRequest, { foreignKey: "reservationId", onDelete: "CASCADE" });
 db.serviceRequest.belongsTo(db.reservation, { foreignKey: "reservationId" });

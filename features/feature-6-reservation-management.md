@@ -95,7 +95,7 @@ This feature implements vehicle reservation booking, conflict checking, driver q
   - `start` and `end` MUST be valid wall-clock datetimes formatted as `YYYY-MM-DD HH:mm` (or ISO 8601 strings). `end` MUST be chronologically after `start`. If `end <= start`, the API MUST return HTTP `400` with `{ "message": "End time must be after start time." }`. A `start` time prior to the current wall-clock datetime MUST return HTTP `400` with `{ "message": "Reservation start time cannot be in the past." }`.
 - **FR-005:** **Vehicle availability conflict check:** Before creating a reservation, the system MUST verify that the requested vehicle (`vehicleId`) is not already reserved during the requested time window (`start` to `end`) on any reservation with status `pending` or `approved`. If an overlapping active reservation exists for that vehicle, the API MUST reject the request with HTTP `400` and `{ "message": "The requested vehicle is not available for the selected dates." }`.
 - **FR-006:** **Driver authorization check:** When a driver is specified on a reservation, the driver MUST be approved to drive the category of the requested vehicle (`vehicles.category`: `Golf Cart`, `Truck`, `Car`, or `Van`). If the selected driver is not approved for that vehicle type, the API MUST reject the request with HTTP `400` and `{ "message": "Driver is not approved to drive this vehicle type." }`.
-- **FR-007:** Reservation creation MUST snapshot `vehicleName` (e.g. `{year} {make} {model}`) from the referenced vehicle onto the reservation row. Optional fields supported on create: `areaName`, `purpose`, `driverName`, `driverEmail`, `passengers`, and requestor `notes`.
+- **FR-007:** Reservation creation MUST snapshot `vehicleName` (e.g. `{year} {make} {model}`) from the referenced vehicle onto the reservation row. Optional fields supported on create: `areaName`, `purpose`, `driverName`, `driverEmail`, `driverIds`, `passengers`, and requestor `notes`. `driverIds` assigns every listed driver. A single `driverName` still assigns one driver. Each matched driver MUST be approved for every selected vehicle category and MUST NOT be `expired`. The response includes `drivers` as `{ id, name, email }` and stores the names together in `driverName`.
 - **FR-008:** `POST /vehicleScheduling/reservations/:id/approve`:
   - Allowed for `system_admin` (all reservations) and `area_admin` (reservations matching their assigned area).
   - Calling approve as a `requestor` or `maintenance` user MUST return HTTP `403` with `{ "message": "Admin role required." }`.
@@ -318,7 +318,7 @@ All endpoints are mounted at `/vehicleScheduling/reservations`.
       - **Destination:** `{destinationName}`
       - **Time:** `{start}` to `{end}`
       - **Area:** `{areaName or "None"}`
-      - **Driver:** `{driverName} ({driverEmail})` or `No driver assigned`
+      - **Driver** or **Drivers:** each assigned driver name, with email when one is stored, or `No driver assigned`
       - **Passengers:** `{passengers}`
       - **Purpose:** `{purpose}`
       - **Notes:** `{notes}`
@@ -329,7 +329,7 @@ All endpoints are mounted at `/vehicleScheduling/reservations`.
 - **Empty state:** **No reservations yet.** / **No reservations match your filter.**
 - **Dialogs:**
   1. **New Reservation Dialog:**
-     - Inputs: Vehicle (select), Destination (combobox / dropdown of existing destinations with option to enter a new destination name), Start Date & Time (datetime-picker), End Date & Time (datetime-picker), Area (select), Driver (select), Passengers (number), Purpose (text), Notes (textarea).
+     - Inputs: Vehicles (multi-select), Destination (combobox / dropdown of existing destinations with option to enter a new destination name), Start Date & Time (datetime-picker), End Date & Time (datetime-picker), Area (select), Drivers (multi-select of valid drivers), Passengers (number), Purpose (text), Notes (textarea).
      - Submit button: **Submit Request** (`oc-cta`).
   2. **Deny Reservation Dialog:**
      - Text area: **Reason for denial** (required).
@@ -450,6 +450,14 @@ Shared facts: Jane Doe (`jdoe@eagles.oc.edu`, role `requestor`); System Admin Us
 * **Given** `Campus Van` already has an approved reservation from `2026-11-02 08:00` to `2026-11-02 12:00`
 * **When** I submit a reservation for `Campus Van` from `2026-11-02 10:00` to `2026-11-02 14:00`
 * **Then** the API returns `400` with `{ "message": "The requested vehicle is not available for the selected dates." }`
+
+#### Scenario: A reservation can assign more than one driver
+* **Given** I am signed in as a requestor
+* **And** two valid drivers are approved for the selected vehicle category
+* **When** I submit a reservation with both driver ids
+* **Then** the API returns `201`
+* **And** `drivers` lists both drivers
+* **And** a request that includes an expired driver returns `400` with `{ "message": "This driver is expired." }`
 
 #### Scenario: Unapproved driver category is rejected
 * **Given** driver Alex is only approved for `Golf Cart`
@@ -598,6 +606,7 @@ Each scenario above maps to at least one automated test.
 | US-6.2 | Start time in the past is rejected | `backend/tests/reservations.test.js` | `Start time in the past is rejected` |
 | US-6.2 | Conflicting vehicle reservation is rejected | `backend/tests/reservations.test.js` | `Conflicting vehicle reservation is rejected` |
 | US-6.2 | Unapproved driver category is rejected | `backend/tests/reservations.test.js` | `Unapproved driver category is rejected` |
+| US-6.2 | A reservation can assign more than one driver | `backend/tests/reservations.test.js` | `A reservation can assign more than one driver` |
 | US-6.3 | Owner reads own reservation details | `backend/tests/reservations.test.js` | `Owner reads own reservation details` |
 | US-6.3 | Area admin reads reservation for their area | `backend/tests/reservations.test.js` | `Area admin reads reservation for their area` |
 | US-6.3 | Unauthorized caller receives 404 for reservation | `backend/tests/reservations.test.js` | `Unauthorized caller receives 404 for reservation` |

@@ -335,6 +335,49 @@ describe("Feature 6 — Reservation Management", () => {
       expect(res.status).toBe(400);
       expect(res.body.message).toBe("Driver is not approved to drive this vehicle type.");
     });
+
+    it("A reservation can assign more than one driver", async () => {
+      const { token } = await signIn("requestor");
+      const vehicle = await createTestVehicle({ category: "Van" });
+      const sam = await createTestDriver({
+        firstName: "Sam",
+        lastName: "Driver",
+        approvedCategories: "Van",
+      });
+      const alex = await createTestDriver({
+        firstName: "Alex",
+        lastName: "Smith",
+        approvedCategories: "Van,Car",
+      });
+
+      const res = await authed(token).post("/vehicleScheduling/reservations").send({
+        vehicleId: vehicle.id,
+        destinationName: "Edmond High School",
+        start: "2026-11-02 08:00",
+        end: "2026-11-02 12:00",
+        driverIds: [sam.id, alex.id, sam.id],
+      });
+
+      expect(res.status).toBe(201);
+      expect(res.body.drivers.map((driver) => driver.name)).toEqual(["Sam Driver", "Alex Smith"]);
+      expect(res.body.driverName).toBe("Sam Driver, Alex Smith");
+
+      const expired = await createTestDriver({
+        firstName: "Old",
+        lastName: "Expired",
+        status: "expired",
+        approvedCategories: "Van",
+      });
+      const rejected = await authed(token).post("/vehicleScheduling/reservations").send({
+        vehicleId: vehicle.id,
+        destinationName: "Edmond High School",
+        start: "2026-11-03 08:00",
+        end: "2026-11-03 12:00",
+        driverIds: [sam.id, expired.id],
+      });
+      expect(rejected.status).toBe(400);
+      expect(rejected.body.message).toBe("This driver is expired.");
+    });
   });
 
   describe("US-6.3 — View Reservation Details", () => {

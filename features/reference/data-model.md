@@ -174,8 +174,8 @@ An area admin must reference an existing area. That rule is enforced in a `users
 | `end` | DATE | Required datetime. Must be after `start` |
 | `areaName` | STRING(50) | Optional nullable string |
 | `purpose` | STRING(255) | Optional nullable string |
-| `driverName` | STRING(100) | Optional nullable string |
-| `driverEmail` | STRING(255) | Optional nullable string |
+| `driverName` | STRING(500) | Optional nullable string. Names of every assigned driver, joined with a comma |
+| `driverEmail` | STRING(255) | Optional nullable string. Emails of assigned drivers, joined with a comma |
 | `passengers` | INTEGER | Optional integer, default 1 |
 | `denialReason` | TEXT | Nullable. Populated when denied |
 | `notes` | TEXT | Optional nullable string |
@@ -183,6 +183,18 @@ An area admin must reference an existing area. That rule is enforced in a `users
 | `updatedAt` | DATE | Managed by Sequelize |
 
 Introduced in Feature 6.
+
+### `reservation_drivers`
+
+| Field | Type | Rules |
+|-------|------|-------|
+| `id` | INTEGER PK | Auto-increment |
+| `reservationId` | INTEGER FK | Required, references `reservations.id`. Removed with the reservation |
+| `driverId` | INTEGER FK | Nullable, references `drivers.id`. Set null when that driver is deleted |
+| `driverName` | STRING(100) | Required snapshot of the driver name |
+| `driverEmail` | STRING(255) | Optional email captured with the assignment |
+
+One reservation has one row per assigned driver. A repeated driver id is stored once.
 
 ### `service_requests`
 

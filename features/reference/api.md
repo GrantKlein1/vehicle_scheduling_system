@@ -492,6 +492,7 @@ Request body:
   "purpose": "Campus visit",
   "driverName": "Sam Driver",
   "driverEmail": "sdriver@eagles.oc.edu",
+  "driverIds": [1, 2],
   "passengers": 4,
   "notes": "Need key pickup at 07:45"
 }
@@ -504,7 +505,8 @@ Validation & Conflict rules:
 - `end <= start`: `400` `{ "message": "End time must be after start time." }`.
 - `start` in past: `400` `{ "message": "Reservation start time cannot be in the past." }`.
 - Vehicle availability: Rejects with `400` `{ "message": "The requested vehicle is not available for the selected dates." }` if an overlapping `pending`, `approved`, or `in_progress` reservation exists for that vehicle.
-- Driver qualification: Rejects with `400` `{ "message": "Driver is not approved to drive this vehicle type." }` if driver is not approved for vehicle category.
+- Driver qualification: Rejects with `400` `{ "message": "Driver is not approved to drive this vehicle type." }` if a matched driver is not approved for a selected vehicle category. An expired driver returns `400` `{ "message": "This driver is expired." }`. An unknown `driverIds` entry returns `404` `{ "message": "Driver not found." }`.
+- `driverIds`: Optional list of driver ids. When present, those drivers are assigned and `driverName` is ignored. Duplicate ids are stored once. A `driverName` without `driverIds` still assigns one driver. **201** includes `drivers` as `{ id, name, email }`.
 
 **201** returns the created reservation record with status `pending`.
 

@@ -259,20 +259,40 @@ describe("Feature 6 — Reservation Management Frontend", () => {
     expect(wrapper.vm.isCreateDialogOpen).toBe(false);
   });
 
-  it("Populates driverOptions with valid drivers only and autofills email when available", async () => {
+  it("Driver list offers valid drivers and the request can assign more than one", async () => {
     driverServices.listDrivers.mockResolvedValue({
       data: [
-        { id: 1, firstName: "Sam", lastName: "Driver", status: "valid", email: "sdriver@eagles.oc.edu" },
-        { id: 2, firstName: "Morgan", lastName: "Reed", status: "expired", email: "mreed@eagles.oc.edu" },
+        { id: 1, firstName: "Sam", lastName: "Driver", status: "valid" },
+        { id: 3, firstName: "Alex", lastName: "Smith", status: "valid" },
+        { id: 2, firstName: "Morgan", lastName: "Reed", status: "expired" },
       ],
+    });
+    reservationServices.getReservationOptions.mockResolvedValue({
+      data: {
+        vehicles: [{ id: 1, make: "Ford", model: "Transit", year: 2022, areaAssigned: "Athletics", category: "Van" }],
+        areas: [{ id: 1, name: "Athletics" }],
+      },
+    });
+    reservationServices.createReservation.mockResolvedValue({
+      data: { id: 8, driverIds: [1, 3] },
     });
     const wrapper = mountView();
     await wrapper.vm.$nextTick();
     await new Promise((resolve) => setTimeout(resolve, 50));
 
-    expect(wrapper.vm.driverOptions).toEqual(["Sam Driver"]);
-    wrapper.vm.onDriverChange("Sam Driver");
-    expect(wrapper.vm.reservationForm.driverEmail).toBe("sdriver@eagles.oc.edu");
+    expect(wrapper.vm.driverChoices.map((driver) => driver.title)).toEqual(["Sam Driver", "Alex Smith"]);
+
+    wrapper.vm.openCreateDialog();
+    wrapper.vm.reservationForm.vehicleIds = [1];
+    wrapper.vm.reservationForm.driverIds = [1, 3];
+    wrapper.vm.reservationForm.destinationName = "Edmond High School";
+    wrapper.vm.reservationForm.start = "2026-11-02 08:00";
+    wrapper.vm.reservationForm.end = "2026-11-02 12:00";
+    await wrapper.vm.handleCreateReservation();
+
+    expect(reservationServices.createReservation).toHaveBeenCalledWith(
+      expect.objectContaining({ driverIds: [1, 3] })
+    );
   });
 
   it("Create form sends every selected vehicle", async () => {

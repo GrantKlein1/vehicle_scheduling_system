@@ -72,6 +72,12 @@ export function driverLabel(reservation) {
   if (typeof reservation === "string") {
     return formatPersonName(reservation) || "Unassigned";
   }
+  if (Array.isArray(reservation.drivers) && reservation.drivers.length > 0) {
+    const names = reservation.drivers
+      .map((driver) => formatPersonName(driver.name) || driver.name)
+      .filter(Boolean);
+    if (names.length) return names.join(", ");
+  }
   const nested = reservation.driver;
   if (nested && (nested.firstName || nested.lastName)) {
     const full = `${nested.firstName || ""} ${nested.lastName || ""}`.trim();
