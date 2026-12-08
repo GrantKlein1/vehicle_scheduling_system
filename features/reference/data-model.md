@@ -20,12 +20,7 @@ Sequelize model names: `user` → table `users`, `session` → table `sessions`,
 
 Introduced in Feature 1. `areaId`, `system_admin`, and `area_admin` extend the original `admin` role.
 
-Startup seed inserts these rows only when the email is not already present. It does not change an existing row.
-
-| email | fName | lName | role | googleSub | areaId |
-|-------|-------|-------|------|-----------|--------|
-| `admin@eagles.oc.edu` | Admin | User | `system_admin` | null | null |
-| `maint@eagles.oc.edu` | Maintenance | User | `maintenance` | null | null |
+Startup does not insert users. `db.prepareAdminTypes()` removes `admin@eagles.oc.edu` and `maint@eagles.oc.edu` when those rows exist. `admin@eagles.oc.edu` stays when that person is the only system admin.
 
 `db.prepareAdminTypes()` runs after sync, outside tests:
 
@@ -33,7 +28,7 @@ Startup seed inserts these rows only when the email is not already present. It d
 2. Ensure `areas.logo`, `areas.notificationEmail`, `areas.createdAt`, and `areas.updatedAt` exist.
 3. Set `role` to `system_admin` and `areaId` to null where `role` is `admin`.
 4. Insert the placeholder areas below when the name is missing.
-5. Insert the two users above when the email is missing.
+5. Remove `admin@eagles.oc.edu` and `maint@eagles.oc.edu`.
 
 ### `areas`
 
@@ -127,7 +122,7 @@ No `createdAt` or `updatedAt`. Introduced in Feature 2.
 | `insuranceProvider` | STRING | Required. Trimmed |
 | `insuranceNumber` | STRING | Required. Trimmed |
 | `approvedDate` | DATEONLY | Required. Real `YYYY-MM-DD` date |
-| `status` | STRING | Required. `valid` or `expired`. Stored from `approvedDate`: `valid` before the one-year anniversary, `expired` on that date and after. Not accepted from the request body. A string code, not a database enum |
+| `status` | STRING | Required. `valid` or `expired`. Stored from `approvedDate` and `driverLicenseExpDate`: `expired` on the one-year anniversary and after, and when the license date is before today. `valid` on the license expiration date when approval has not expired. Not accepted from the request body. A string code, not a database enum |
 
 There is no `userId` column. No `createdAt` or `updatedAt`. Introduced in Feature 3.
 
@@ -171,7 +166,7 @@ An area admin must reference an existing area. That rule is enforced in a `users
 |-------|------|-------|
 | `id` | INTEGER PK | Auto-increment |
 | `requestorId` | INTEGER FK | Required, references `users.id` |
-| `status` | STRING(20) | Required. `pending`, `approved`, `in_progress`, `completed`, `denied`, or `cancelled`. Default `pending` |
+| `status` | STRING(20) | Required. `pending`, `approved`, `in_progress`, `completed`, `denied`, or `cancelled`. Default `pending`. A `pending` row is stored as `cancelled` when the current time reaches `start`. An `approved` row becomes `in_progress` at `start` and `completed` at `end` |
 | `vehicleId` | INTEGER FK | Required, references `vehicles.id` |
 | `vehicleName` | STRING(100) | Required. Snapshot of vehicle year/make/model |
 | `destinationName` | STRING(255) | Required. Destination name from catalog or free-form |
@@ -179,8 +174,8 @@ An area admin must reference an existing area. That rule is enforced in a `users
 | `end` | DATE | Required datetime. Must be after `start` |
 | `areaName` | STRING(50) | Optional nullable string |
 | `purpose` | STRING(255) | Optional nullable string |
-| `driverName` | STRING(100) | Optional nullable string |
-| `driverEmail` | STRING(255) | Optional nullable string |
+| `driverName` | STRING(500) | Optional nullable string. Names of every assigned driver, joined with a comma |
+| `driverEmail` | STRING(255) | Optional nullable string. Emails of assigned drivers, joined with a comma |
 | `passengers` | INTEGER | Optional integer, default 1 |
 | `denialReason` | TEXT | Nullable. Populated when denied |
 | `notes` | TEXT | Optional nullable string |
@@ -188,6 +183,18 @@ An area admin must reference an existing area. That rule is enforced in a `users
 | `updatedAt` | DATE | Managed by Sequelize |
 
 Introduced in Feature 6.
+
+### `reservation_drivers`
+
+| Field | Type | Rules |
+|-------|------|-------|
+| `id` | INTEGER PK | Auto-increment |
+| `reservationId` | INTEGER FK | Required, references `reservations.id`. Removed with the reservation |
+| `driverId` | INTEGER FK | Nullable, references `drivers.id`. Set null when that driver is deleted |
+| `driverName` | STRING(100) | Required snapshot of the driver name |
+| `driverEmail` | STRING(255) | Optional email captured with the assignment |
+
+One reservation has one row per assigned driver. A repeated driver id is stored once.
 
 ### `service_requests`
 

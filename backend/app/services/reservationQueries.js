@@ -18,12 +18,14 @@ export function getPastThreshold() {
 }
 
 /**
- * Pure status derivation for an approved or in_progress reservation at `now`.
- * Pending, denied, cancelled, and completed reservations are unchanged.
+ * Pure status derivation at `now`.
+ * Pending reservations become cancelled once their start time has passed.
+ * Approved reservations become in_progress at start and completed at end.
+ * Denied, cancelled, and completed reservations are unchanged.
  */
 export function statusForReservationWindow(reservation, now = getCurrentTime()) {
   const current = reservation?.status;
-  if (current !== "approved" && current !== "in_progress") {
+  if (current !== "approved" && current !== "in_progress" && current !== "pending") {
     return current;
   }
 
@@ -32,6 +34,10 @@ export function statusForReservationWindow(reservation, now = getCurrentTime()) 
   const endMs = new Date(reservation.end).getTime();
   if (Number.isNaN(nowMs) || Number.isNaN(startMs) || Number.isNaN(endMs)) {
     return current;
+  }
+
+  if (current === "pending") {
+    return nowMs >= startMs ? "cancelled" : current;
   }
 
   if (nowMs >= endMs) {
@@ -44,13 +50,14 @@ export function statusForReservationWindow(reservation, now = getCurrentTime()) 
 }
 
 /**
- * Advance approved/in_progress reservations whose start or end time has passed.
- * Pending, denied, cancelled, and already completed reservations are left untouched.
+ * Advance reservation statuses whose start or end time has passed.
+ * A pending reservation is cancelled when now is at or after its start.
+ * Denied, cancelled, and already completed reservations are left untouched.
  */
 export async function refreshReservationStatuses(now = getCurrentTime()) {
   const candidates = await db.reservation.findAll({
     where: {
-      status: { [Op.in]: ["approved", "in_progress"] },
+      status: { [Op.in]: ["pending", "approved", "in_progress"] },
     },
   });
 
@@ -108,6 +115,19 @@ function assignedVehicleInclude() {
   };
 }
 
+function assignedDriverInclude() {
+  return {
+    model: db.reservationDriver,
+    as: "assignedDrivers",
+    attributes: ["id", "driverId", "driverName", "driverEmail"],
+    separate: true,
+  };
+}
+
+export function reservationAssignmentIncludes() {
+  return [assignedVehicleInclude(), assignedDriverInclude()];
+}
+
 export function vehicleIdsOnReservation(reservation) {
   const ids = new Set();
   if (reservation?.vehicleId != null) {
@@ -134,7 +154,7 @@ export async function activeReservationsDuring(startDate, endDate, excludeReserv
 
   const rows = await db.reservation.findAll({
     where,
-    include: [assignedVehicleInclude()],
+    include: reservationAssignmentIncludes(),
     order: [["id", "ASC"]],
   });
 
@@ -183,12 +203,25 @@ export function presentReservation(reservation) {
   json.vehicles = assigned.length
     ? assigned.map((row) => ({ id: row.vehicleId, name: row.vehicleName }))
     : [{ id: json.vehicleId, name: json.vehicleName }];
+  const assignedDrivers = [...(json.assignedDrivers || [])].sort((left, right) => left.id - right.id);
+  if (assignedDrivers.length) {
+    json.drivers = assignedDrivers.map((row) => ({
+      id: row.driverId,
+      name: row.driverName,
+      email: row.driverEmail,
+    }));
+  } else if (json.driverName) {
+    json.drivers = [{ id: null, name: json.driverName, email: json.driverEmail ?? null }];
+  } else {
+    json.drivers = [];
+  }
   delete json.assignedVehicles;
+  delete json.assignedDrivers;
   return json;
 }
 
 export async function loadReservation(id) {
-  return db.reservation.findByPk(id, { include: [assignedVehicleInclude()] });
+  return db.reservation.findByPk(id, { include: reservationAssignmentIncludes() });
 }
 
 export async function writeReservationVehicles(reservation, vehicles, { replace = false } = {}) {
@@ -215,6 +248,39 @@ export async function writeReservationVehicles(reservation, vehicles, { replace 
     );
     reservation.vehicleId = vehicles[0].id;
     reservation.vehicleName = joined;
+    await reservation.save({ transaction });
+  });
+
+  return { reservation };
+}
+
+export async function writeReservationDrivers(reservation, drivers) {
+  const names = drivers.map((driver) => driver.name).filter(Boolean);
+  const emails = drivers.map((driver) => driver.email).filter(Boolean);
+  const joinedNames = names.join(", ");
+  const joinedEmails = emails.join(", ");
+  if (joinedNames.length > 500 || joinedEmails.length > 255) {
+    return { error: { status: 400, message: "Too many drivers for one reservation." } };
+  }
+
+  await db.sequelize.transaction(async (transaction) => {
+    await db.reservationDriver.destroy({
+      where: { reservationId: reservation.id },
+      transaction,
+    });
+    if (drivers.length > 0) {
+      await db.reservationDriver.bulkCreate(
+        drivers.map((driver) => ({
+          reservationId: reservation.id,
+          driverId: driver.id,
+          driverName: String(driver.name || "Driver").slice(0, 100),
+          driverEmail: driver.email,
+        })),
+        { transaction }
+      );
+    }
+    reservation.driverName = joinedNames || null;
+    reservation.driverEmail = joinedEmails || null;
     await reservation.save({ transaction });
   });
 
@@ -254,6 +320,105 @@ function hasVehicleSelection(source) {
   return rawVehicleList(source).some((item) => item != null && item !== "" && item !== 0);
 }
 
+async function findDriverByName(name) {
+  const trimmedName = String(name || "").trim().toLowerCase();
+  if (!trimmedName) {
+    return null;
+  }
+  const allDrivers = await db.driver.findAll();
+  return (
+    allDrivers.find((candidate) => {
+      const full = `${candidate.firstName} ${candidate.lastName}`.toLowerCase();
+      return (
+        full === trimmedName ||
+        candidate.firstName.toLowerCase() === trimmedName ||
+        candidate.lastName.toLowerCase() === trimmedName
+      );
+    }) || null
+  );
+}
+
+function driverCategoryError(driver, vehicles) {
+  if (!driver?.approvedCategories) {
+    return null;
+  }
+  const approvedCategories = driver.approvedCategories
+    .split(",")
+    .map((category) => category.trim().toLowerCase());
+  for (const vehicle of vehicles) {
+    const vehicleCategory = (vehicle.category || "").trim().toLowerCase();
+    if (!approvedCategories.includes(vehicleCategory)) {
+      return { error: { status: 400, message: "Driver is not approved to drive this vehicle type." } };
+    }
+  }
+  return null;
+}
+
+async function resolveReservationDrivers(source, vehicles) {
+  const selections = [];
+  if (Array.isArray(source.driverIds)) {
+    for (const item of source.driverIds) {
+      if (item == null || item === "" || item === 0) {
+        continue;
+      }
+      const id = typeof item === "number" ? item : Number(item);
+      if (!Number.isInteger(id) || id <= 0) {
+        return { error: { status: 404, message: "Driver not found." } };
+      }
+      if (!selections.some((row) => row.id === id)) {
+        selections.push({ id, email: "" });
+      }
+    }
+  } else if (source.driverId || source.driverName || source.driverEmail) {
+    const id = source.driverId ? Number(source.driverId) : null;
+    if (source.driverId && (!Number.isInteger(id) || id <= 0)) {
+      return { error: { status: 404, message: "Driver not found." } };
+    }
+    selections.push({
+      id,
+      name: source.driverName ? String(source.driverName).trim() : "",
+      email: source.driverEmail ? String(source.driverEmail).trim() : "",
+    });
+  }
+
+  const drivers = [];
+  for (const selection of selections) {
+    let record = null;
+    if (selection.id) {
+      record = await db.driver.findByPk(selection.id);
+      if (!record) {
+        return { error: { status: 404, message: "Driver not found." } };
+      }
+    } else if (selection.name) {
+      record = await findDriverByName(selection.name);
+    }
+
+    if (record?.status === "expired") {
+      return { error: { status: 400, message: "This driver is expired." } };
+    }
+
+    const categoryError = driverCategoryError(record, vehicles);
+    if (categoryError) {
+      return categoryError;
+    }
+
+    const name = record
+      ? `${record.firstName} ${record.lastName}`.trim()
+      : selection.name || "";
+    const email = selection.email || "";
+    if (!name && !email) {
+      continue;
+    }
+    drivers.push({
+      id: record?.id ?? null,
+      name: name || null,
+      email: email || null,
+    });
+  }
+
+  return { drivers };
+}
+
 function parseVehicleIds(source) {
   const ids = [];
   for (const item of rawVehicleList(source)) {
@@ -289,8 +454,6 @@ export async function validateReservationInput(body, options = {}) {
     end,
     areaName,
     purpose,
-    driverName,
-    driverEmail,
     passengers,
     notes,
   } = source;
@@ -364,38 +527,11 @@ export async function validateReservationInput(body, options = {}) {
     }
   }
 
-  if (driverName || driverEmail || source.driverId) {
-    let driver = null;
-    if (source.driverId) {
-      driver = await db.driver.findByPk(source.driverId);
-    }
-    if (!driver && driverName) {
-      const trimmedName = driverName.trim().toLowerCase();
-      const allDrivers = await db.driver.findAll();
-      driver = allDrivers.find((candidate) => {
-        const full = `${candidate.firstName} ${candidate.lastName}`.toLowerCase();
-        return (
-          full === trimmedName ||
-          candidate.firstName.toLowerCase() === trimmedName ||
-          candidate.lastName.toLowerCase() === trimmedName
-        );
-      });
-    }
-
-    if (driver && driver.approvedCategories) {
-      const approvedCategories = driver.approvedCategories
-        .split(",")
-        .map((category) => category.trim().toLowerCase());
-      for (const vehicle of vehicles) {
-        const vehicleCategory = (vehicle.category || "").trim().toLowerCase();
-        if (!approvedCategories.includes(vehicleCategory)) {
-          return {
-            error: { status: 400, message: "Driver is not approved to drive this vehicle type." },
-          };
-        }
-      }
-    }
+  const resolvedDrivers = await resolveReservationDrivers(source, vehicles);
+  if (resolvedDrivers.error) {
+    return resolvedDrivers;
   }
+  const drivers = resolvedDrivers.drivers;
 
   const passengerCount = passengers ? parseInt(passengers, 10) : 1;
   const storedPassengers = isNaN(passengerCount) ? 1 : passengerCount;
@@ -425,8 +561,9 @@ export async function validateReservationInput(body, options = {}) {
       areaName: finalAreaName,
       passengers: storedPassengers,
       purpose: purpose ? String(purpose).trim() : null,
-      driverName: driverName ? String(driverName).trim() : null,
-      driverEmail: driverEmail ? String(driverEmail).trim() : null,
+      drivers,
+      driverName: drivers.map((driver) => driver.name).filter(Boolean).join(", ") || null,
+      driverEmail: drivers.map((driver) => driver.email).filter(Boolean).join(", ") || null,
       notes: notes ? String(notes).trim() : null,
     },
   };

@@ -418,7 +418,7 @@ describe("Feature 9 — AI Assistant", () => {
       expect(eligiblePart).not.toContain(licenseName);
       expect(eligiblePart).not.toContain(`Car Only${stamp}`);
       expect(blockedPart).toContain(`${expiredName} (expired)`);
-      expect(blockedPart).toContain(`${licenseName} (license expired)`);
+      expect(blockedPart).toContain(`${licenseName} (expired)`);
       expect(blockedPart).not.toContain(`Car Only${stamp}`);
 
       const truck = await postChat(token, [
@@ -472,10 +472,9 @@ describe("Feature 9 — AI Assistant", () => {
 
       const res = await postChat(token, [{ role: "user", content: "What's still pending?" }]);
       expect(res.status).toBe(200);
-      const [ahead, passed = ""] = res.body.reply.split("Still pending, but the trip time has passed:");
-      expect(ahead).toContain("Future Hall");
-      expect(ahead).not.toContain("Old Hall");
-      expect(passed).toContain("Old Hall");
+      expect(res.body.reply).toContain("Future Hall");
+      expect(res.body.reply).not.toContain("Old Hall");
+      expect(res.body.reply).not.toContain("Still pending, but the trip time has passed");
     });
 
     it("One van in repair does not hide a free van", async () => {

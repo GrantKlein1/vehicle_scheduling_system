@@ -35,8 +35,13 @@ function detailLines(reservation, requestor, { includeEmail = false, includeDriv
   }
   lines.push(`Vehicle: ${reservation.vehicleName}`);
   if (includeDriver) {
-    const driverName = reservation.driverName && String(reservation.driverName).trim();
-    lines.push(`Driver: ${driverName || "No driver assigned."}`);
+    const assigned = Array.isArray(reservation.assignedDrivers) ? reservation.assignedDrivers : [];
+    const assignedNames = assigned.map((driver) => driver.driverName).filter(Boolean);
+    const driverName = assignedNames.length
+      ? assignedNames.join(", ")
+      : reservation.driverName && String(reservation.driverName).trim();
+    const label = assignedNames.length > 1 || String(driverName || "").includes(",") ? "Drivers" : "Driver";
+    lines.push(`${label}: ${driverName || "No driver assigned."}`);
   }
   if (reservation.purpose && String(reservation.purpose).trim()) {
     lines.push(`Purpose: ${String(reservation.purpose).trim()}`);
@@ -124,6 +129,19 @@ async function systemAdmins() {
   });
 }
 
+function driverRecipientEmails(reservation) {
+  const assigned = Array.isArray(reservation?.assignedDrivers) ? reservation.assignedDrivers : [];
+  const fromRows = assigned.map((driver) => driver.driverEmail).filter(Boolean);
+  if (fromRows.length) {
+    return fromRows;
+  }
+  const raw = reservation?.driverEmail ? String(reservation.driverEmail) : "";
+  return raw
+    .split(",")
+    .map((part) => part.trim())
+    .filter(Boolean);
+}
+
 function pushRecipient(list, seen, email, role) {
   const address = email ? String(email).trim() : "";
   if (!address) {
@@ -140,7 +158,7 @@ function pushRecipient(list, seen, email, role) {
 async function buildRecipients(reservation, event, actor, areaEmail) {
   const requestor = await db.user.findByPk(reservation.requestorId);
   const admins = await systemAdmins();
-  const driverEmail = reservation.driverEmail ? String(reservation.driverEmail).trim() : "";
+  const driverEmails = driverRecipientEmails(reservation);
   const actorIsAdmin = Boolean(actor && (isSystemAdmin(actor) || actor.role === "area_admin"));
   const actorEmail = actor?.email ? String(actor.email).trim().toLowerCase() : "";
   const list = [];
@@ -156,7 +174,9 @@ async function buildRecipients(reservation, event, actor, areaEmail) {
     add(areaEmail, "area");
   } else if (event === "approved") {
     add(requestor?.email, "requestor");
-    add(driverEmail, "driver");
+    for (const driverEmail of driverEmails) {
+      add(driverEmail, "driver");
+    }
     add(areaEmail, "area");
   } else if (event === "denied") {
     add(requestor?.email, "requestor");
@@ -165,10 +185,14 @@ async function buildRecipients(reservation, event, actor, areaEmail) {
       add(admin.email, "system_admin");
     }
     add(areaEmail, "area");
-    add(driverEmail, "driver");
+    for (const driverEmail of driverEmails) {
+      add(driverEmail, "driver");
+    }
   } else if (event === "cancelled") {
     add(requestor?.email, "requestor");
-    add(driverEmail, "driver");
+    for (const driverEmail of driverEmails) {
+      add(driverEmail, "driver");
+    }
     if (isSystemAdmin(actor)) {
       add(areaEmail, "area");
     }

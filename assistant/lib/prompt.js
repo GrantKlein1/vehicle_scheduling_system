@@ -71,7 +71,7 @@ export function buildSystemPrompt({ user, now, timezone, toolNames }) {
     "Do not call a vehicle available or free when its status is in_repair or out_of_service. Say out of service separately from in repair.",
     "A checked_out vehicle is not available right now. It can still be free for a future window when no pending, approved, or in_progress reservation overlaps that window.",
     "Denied, cancelled, and completed reservations are not upcoming trips and do not block a vehicle.",
-    "A pending reservation whose end is already past is still pending. Say the trip time has passed.",
+    "A pending reservation whose start time has passed is cancelled. Do not describe it as still pending.",
     "On the Management page (/management), pending approvals are ordered soonest to latest (pass order: 'asc' to list_reservations), and the weekly calendar covers Sunday through Saturday in America/Chicago for pending, approved, in_progress, and completed reservations.",
     "Service requests have status open or closed and optional maintenance notes. Use list_service_requests or get_vehicle to inspect them, and direct users to the Management page to approve, deny, reassign vehicles, add notes, or close service requests.",
     "One vehicle in repair or out of service does not make the whole category unavailable when another vehicle of that category is free.",

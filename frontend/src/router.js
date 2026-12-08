@@ -6,6 +6,7 @@ import Management from "./views/Management.vue";
 import Drivers from "./views/Drivers.vue";
 import Destinations from "./views/Destinations.vue";
 import Areas from "./views/Areas.vue";
+import Users from "./views/Users.vue";
 import Reservations from "./views/Reservations.vue";
 import Utils from "./config/utils.js";
 import { homeRouteForUser, isAnyAdmin, isSystemAdmin, ROLES } from "./config/roles.js";
@@ -53,6 +54,11 @@ const router = createRouter({
       component: Areas,
     },
     {
+      path: "/users",
+      name: "users",
+      component: Users,
+    },
+    {
       path: "/reservations",
       name: "reservations",
       component: Reservations,
@@ -98,6 +104,15 @@ router.beforeEach((to) => {
       return { name: "login" };
     }
     if (!isSystemAdmin(user)) {
+      return homeRoute;
+    }
+  }
+
+  if (to.name === "users") {
+    if (!signedIn) {
+      return { name: "login" };
+    }
+    if (!isAnyAdmin(user)) {
       return homeRoute;
     }
   }

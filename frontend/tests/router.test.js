@@ -357,3 +357,90 @@ describe("Feature 6 — Reservation Management", () => {
   });
 });
 
+describe("Feature 10 — User Management", () => {
+  beforeEach(async () => {
+    clearCurrentUser();
+    await router.push({ name: "login" });
+    await router.isReady();
+  });
+
+  describe("US-10.5 — Open Users from the menu", () => {
+    it("System admin can navigate to the users page", async () => {
+      setCurrentUser({
+        ...signedInUser,
+        role: "system_admin",
+      });
+
+      await router.push("/users");
+      await router.isReady();
+
+      expect(router.currentRoute.value.name).toBe("users");
+      expect(router.currentRoute.value.path).toBe("/users");
+    });
+
+    it("Legacy admin can navigate to the users page", async () => {
+      setCurrentUser({
+        ...signedInUser,
+        role: "admin",
+      });
+
+      await router.push("/users");
+      await router.isReady();
+
+      expect(router.currentRoute.value.name).toBe("users");
+    });
+  });
+
+  describe("US-10.4 — Restrict user maintenance to system admins", () => {
+    it("Unauthenticated visit to the users page redirects to login", async () => {
+      clearCurrentUser();
+
+      await router.push("/users");
+      await router.isReady();
+
+      expect(router.currentRoute.value.name).toBe("login");
+    });
+
+    it("Requestor visiting the users page redirects to reservations", async () => {
+      setCurrentUser({
+        ...signedInUser,
+        role: "requestor",
+      });
+
+      await router.push("/users");
+      await router.isReady();
+
+      expect(router.currentRoute.value.name).toBe("reservations");
+    });
+
+    it("Maintenance visiting the users page redirects to management", async () => {
+      setCurrentUser({
+        ...signedInUser,
+        role: "maintenance",
+      });
+
+      await router.push("/users");
+      await router.isReady();
+
+      expect(router.currentRoute.value.name).toBe("management");
+    });
+  });
+
+  describe("US-10.6 — Area admins view and edit users", () => {
+    it("Area admin can navigate to the users page", async () => {
+      setCurrentUser({
+        ...signedInUser,
+        role: "area_admin",
+        areaId: 1,
+        areaName: "Athletics",
+      });
+
+      await router.push("/users");
+      await router.isReady();
+
+      expect(router.currentRoute.value.name).toBe("users");
+      expect(router.currentRoute.value.path).toBe("/users");
+    });
+  });
+});
+

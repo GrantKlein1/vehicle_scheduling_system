@@ -17,6 +17,12 @@ function reservationInclude() {
       separate: true,
     },
     {
+      model: db.reservationDriver,
+      as: "assignedDrivers",
+      attributes: ["id", "driverId", "driverName", "driverEmail"],
+      separate: true,
+    },
+    {
       model: db.user,
       as: "requestor",
       attributes: ["id", "fName", "lName", "email"],

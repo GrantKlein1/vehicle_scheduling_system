@@ -35,6 +35,10 @@ API health stays on `/api/health`. Authentication routes are mounted at `/vehicl
 | `GET` | `/api/area/areas/:areaId/admins` | system admin | List users assigned as area admins for an area | Feature 5 |
 | `POST` | `/api/area/areas/:areaId/admins` | system admin | Assign an existing user as an area admin for an area | Feature 5 |
 | `DELETE` | `/api/area/areas/:areaId/admins/:userId` | system admin | Remove an area admin from an area (resets role to requestor) | Feature 5 |
+| `GET` | `/api/user/users` | system admin, area admin | List every user with role and area name | Feature 10 |
+| `GET` | `/api/user/areas` | system admin, area admin | List areas (`id`, `name`) for the user edit dialog | Feature 10 |
+| `PUT` | `/api/user/users/:userId` | system admin, area admin | Change a user's role and area assignment | Feature 10 |
+| `DELETE` | `/api/user/users/:userId` | system admin | Delete a user | Feature 10 |
 | `POST` | `/vehicleScheduling/reservations` | `requestor`, `area_admin`, `system_admin` | Submit a vehicle reservation request (status `pending`) | Feature 6 |
 | `GET` | `/vehicleScheduling/reservations` | `requestor`, `area_admin`, `system_admin` | List scoped reservations (requestor=own, area_admin=area, system_admin=all) | Feature 6 |
 | `GET` | `/vehicleScheduling/reservations/:id` | Owning `requestor`, authorized `area_admin`, `system_admin` | Fetch single reservation details | Feature 6 |
@@ -70,7 +74,7 @@ API health stays on `/api/health`. Authentication routes are mounted at `/vehicl
 
 A `role` field in the body is ignored. The stored user row decides `role`.
 
-**201** when the Google account creates a new `requestor`. **200** when an existing user signs in, including the first Google sign-in for a seeded `system_admin` or `maintenance` user. A stored legacy `admin` is saved as `system_admin` on that sign-in and the response role is `system_admin`.
+**201** when the Google account creates a new `requestor`. **200** when an existing user signs in. A stored legacy `admin` is saved as `system_admin` on that sign-in and the response role is `system_admin`.
 
 ```json
 {
@@ -241,7 +245,7 @@ A `userId` in a create or update body is ignored. The `drivers` table has no `us
 
 **201** returns the saved driver: `id`, `firstName`, `lastName`, `driverLicenseNumber`, `driverLicenseExpDate`, `insuranceProvider`, `insuranceNumber`, `approvedDate`, and `status`.
 
-Every string is trimmed before it is stored. `firstName`, `lastName`, `driverLicenseNumber`, `insuranceProvider`, and `insuranceNumber` are required. A missing, empty, or whitespace-only value returns **400** `{ "message": "<Label> cannot be empty." }`. `lastName` is at most 50 characters and is not unique. A longer value returns **400** `{ "message": "Last Name cannot exceed 50 characters." }`. `driverLicenseExpDate` and `approvedDate` are required real calendar dates in `YYYY-MM-DD` form. A missing or invalid date, such as `2030-13-40`, returns **400** `{ "message": "<Label> must be a valid date." }`. `status` is not an input. The server sets it from `approvedDate`: `valid` before the calendar date one year later, and `expired` on that anniversary and after. A `status` property in the body is ignored. February 29 rolls to March 1 in a non-leap year. Listing drivers stores that same status when a saved row is out of date, and startup does the same refresh. The driver form does not ask for a status.
+Every string is trimmed before it is stored. `firstName`, `lastName`, `driverLicenseNumber`, `insuranceProvider`, and `insuranceNumber` are required. A missing, empty, or whitespace-only value returns **400** `{ "message": "<Label> cannot be empty." }`. `lastName` is at most 50 characters and is not unique. A longer value returns **400** `{ "message": "Last Name cannot exceed 50 characters." }`. `driverLicenseExpDate` and `approvedDate` are required real calendar dates in `YYYY-MM-DD` form. A missing or invalid date, such as `2030-13-40`, returns **400** `{ "message": "<Label> must be a valid date." }`. `status` is not an input. The server sets it from `approvedDate` and `driverLicenseExpDate`. It is `valid` before the calendar date one year after approval, and `expired` on that anniversary and after. It is also `expired` when `driverLicenseExpDate` is before today, and stays `valid` on the license expiration date when the approval anniversary has not been reached. A `status` property in the body is ignored. February 29 rolls to March 1 in a non-leap year. Listing drivers stores that same status when a saved row is out of date, and startup does the same refresh. The driver form does not ask for a status.
 
 ### List – `GET /api/driver/drivers`
 
@@ -249,7 +253,7 @@ Every string is trimmed before it is stored. `firstName`, `lastName`, `driverLic
 
 ### Update – `PUT /api/driver/drivers/:driverId`
 
-The body uses the same fields and validation as create. A `userId` or `status` in the body is ignored. `status` is recalculated from the new `approvedDate`.
+The body uses the same fields and validation as create. A `userId` or `status` in the body is ignored. `status` is recalculated from the new `approvedDate` and `driverLicenseExpDate`.
 
 **200** `{ "message": "Driver was updated successfully." }`
 
@@ -398,6 +402,83 @@ Resets the user's `areaId` to `null` and demotes their role back to `requestor`.
 **200** `{ "message": "Area admin removed successfully." }`
 **404** `{ "message": "Area admin not found for this area." }`
 
+## Users
+
+System administrators and area administrators maintain who can use the system. Accounts are still created by Google sign-in. List and update change `role` and `areaId` only. Delete is system-admin only. A system admin is `system_admin` or legacy `admin`. `requestor` and `maintenance` receive `403` `{ "message": "Admin role required." }` on list, area list, and update. Delete by anyone who is not a system admin is `403` `{ "message": "System admin role required." }`.
+
+### List Users – `GET /api/user/users`
+
+**200** returns an array ordered by last name, first name, then email:
+
+```json
+{
+  "id": 2,
+  "fName": "Jane",
+  "lName": "Doe",
+  "email": "jdoe@eagles.oc.edu",
+  "role": "requestor",
+  "areaId": null,
+  "areaName": null
+}
+```
+
+`googleSub` is not included. `areaName` is the assigned area's name for an `area_admin`, otherwise `null`.
+
+### List Areas For Assignment – `GET /api/user/areas`
+
+**200** returns areas ordered by name, then id:
+
+```json
+{ "id": 5, "name": "Athletics" }
+```
+
+This list is for the user edit dialog. Creating, renaming, and deleting areas stay on the Feature 5 area routes and remain system-admin only.
+
+### Update User – `PUT /api/user/users/:userId`
+
+```json
+{
+  "role": "area_admin",
+  "areaId": 5
+}
+```
+
+`role` must be `requestor`, `system_admin`, `area_admin`, or `maintenance`. An `area_admin` requires `areaId` of an existing area. Every other role is saved with `areaId` null, even if the body includes an area. The last remaining system admin cannot be given another role. An area admin can change a requestor or a maintenance user. An area admin cannot change a user who is a system admin or an area admin, and cannot set `role` to `system_admin`.
+
+**200** `{ "message": "User was updated successfully.", "user": { ...same shape as the list... } }`
+
+**400** `{ "message": "Role must be requestor, system_admin, area_admin, or maintenance." }`
+
+**400** `{ "message": "An area admin must be assigned to an area." }`
+
+**400** `{ "message": "An area admin must be assigned to an existing area." }`
+
+**400** `{ "message": "At least one system admin is required." }`
+
+**403** `{ "message": "Area admins cannot change a system admin." }`
+
+**403** `{ "message": "Area admins cannot change an area admin." }`
+
+**403** `{ "message": "Area admins can only change requestors and maintenance users." }`
+
+**403** `{ "message": "Area admins cannot assign the system admin role." }`
+
+**404** `{ "message": "User with id=<userId> not found." }` A non-integer `:userId` uses this same `404`. The message keeps the raw path param.
+
+### Delete User – `DELETE /api/user/users/:userId`
+
+System admin only. Removes the user. Sessions, reservations requested by that user, and service requests requested by that user are removed with the row. A service request that user closed stays, with `closedById` set to null.
+
+**200** `{ "message": "User was deleted successfully." }`
+
+**400** `{ "message": "You cannot delete your own account." }`
+
+**400** `{ "message": "At least one system admin is required." }`
+
+**404** `{ "message": "User with id=<userId> not found." }`
+
+Missing bearer token is `401` `{ "message": "Unauthorized! No token provided." }`. An invalid or expired token is `401` `{ "message": "Unauthorized! Invalid or expired token." }`. A requestor or maintenance user on list, area list, or update is `403` `{ "message": "Admin role required." }`. Delete by an area admin, requestor, or maintenance user is `403` `{ "message": "System admin role required." }`.
+
 ## Reservations
 
 Mounted at `/vehicleScheduling/reservations` (and available under `/api/reservations` and `/vehicle-t4/reservations`). All routes require `authenticate`.
@@ -415,6 +496,7 @@ Request body:
   "purpose": "Campus visit",
   "driverName": "Sam Driver",
   "driverEmail": "sdriver@eagles.oc.edu",
+  "driverIds": [1, 2],
   "passengers": 4,
   "notes": "Need key pickup at 07:45"
 }
@@ -427,7 +509,8 @@ Validation & Conflict rules:
 - `end <= start`: `400` `{ "message": "End time must be after start time." }`.
 - `start` in past: `400` `{ "message": "Reservation start time cannot be in the past." }`.
 - Vehicle availability: Rejects with `400` `{ "message": "The requested vehicle is not available for the selected dates." }` if an overlapping `pending`, `approved`, or `in_progress` reservation exists for that vehicle.
-- Driver qualification: Rejects with `400` `{ "message": "Driver is not approved to drive this vehicle type." }` if driver is not approved for vehicle category.
+- Driver qualification: Rejects with `400` `{ "message": "Driver is not approved to drive this vehicle type." }` if a matched driver is not approved for a selected vehicle category. An expired driver returns `400` `{ "message": "This driver is expired." }`. An unknown `driverIds` entry returns `404` `{ "message": "Driver not found." }`.
+- `driverIds`: Optional list of driver ids. When present, those drivers are assigned and `driverName` is ignored. Duplicate ids are stored once. A `driverName` without `driverIds` still assigns one driver. **201** includes `drivers` as `{ id, name, email }`.
 
 **201** returns the created reservation record with status `pending`.
 
@@ -439,6 +522,8 @@ Validation & Conflict rules:
 - `maintenance`: `403` `{ "message": "Admin role required." }`.
 
 **200** returns array of reservations ordered by `start DESC`, `id DESC`.
+
+Listing, schedule loads, and availability checks call `refreshReservationStatuses` first. A `pending` reservation whose `start` is at or before the current time is stored as `cancelled`. A future `pending` reservation stays `pending`. An `approved` reservation becomes `in_progress` when `start <= now < end` and `completed` when `now >= end`. `denied` and already `cancelled` rows stay unchanged. The automatic cancel does not send an email.
 
 ### Fetch Reservation – `GET /vehicleScheduling/reservations/:id`
 

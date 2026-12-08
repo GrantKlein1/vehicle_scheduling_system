@@ -31,10 +31,13 @@ const validDrivers = computed(() =>
   drivers.value.filter((d) => d.status !== "expired")
 );
 
-const driverOptions = computed(() =>
+const driverChoices = computed(() =>
   validDrivers.value
-    .map((d) => `${d.firstName || ""} ${d.lastName || ""}`.trim())
-    .filter(Boolean)
+    .map((driver) => ({
+      id: driver.id,
+      title: `${driver.firstName || ""} ${driver.lastName || ""}`.trim(),
+    }))
+    .filter((driver) => driver.title)
 );
 
 function seatCount(vehicle) {
@@ -139,6 +142,29 @@ const COMMON_SERVICE_REQUESTS = [
   "Vehicle will not start",
 ];
 
+function driversOnReservation(reservation) {
+  if (!reservation) {
+    return [];
+  }
+  if (Array.isArray(reservation.drivers) && reservation.drivers.length > 0) {
+    return reservation.drivers
+      .map((driver) => ({
+        id: driver.id,
+        name: driver.name || "",
+        email: driver.email || "",
+      }))
+      .filter((driver) => driver.name || driver.email);
+  }
+  if (reservation.driverName || reservation.driverEmail) {
+    return [{
+      id: null,
+      name: reservation.driverName || "",
+      email: reservation.driverEmail || "",
+    }];
+  }
+  return [];
+}
+
 function vehiclesOnReservation(reservation) {
   if (!reservation) {
     return [];
@@ -213,7 +239,11 @@ const filteredReservations = computed(() => {
       const q = search.value.trim().toLowerCase();
       const matchDest = (r.destinationName || "").toLowerCase().includes(q);
       const matchVehicle = (r.vehicleName || "").toLowerCase().includes(q);
-      const matchDriver = (r.driverName || "").toLowerCase().includes(q);
+      const matchDriver = driversOnReservation(r)
+        .map((driver) => `${driver.name} ${driver.email}`)
+        .join(" ")
+        .toLowerCase()
+        .includes(q);
       const matchArea = (r.areaName || "").toLowerCase().includes(q);
       const matchPurpose = (r.purpose || "").toLowerCase().includes(q);
       return matchDest || matchVehicle || matchDriver || matchArea || matchPurpose;
@@ -311,8 +341,7 @@ const reservationForm = ref({
   start: "",
   end: "",
   areaName: "",
-  driverName: "",
-  driverEmail: "",
+  driverIds: [],
   passengers: 1,
   purpose: "",
   notes: "",
@@ -411,8 +440,7 @@ function openCreateDialog() {
     start: "",
     end: "",
     areaName: first?.areaAssigned || currentUser.value?.areaName || "",
-    driverName: "",
-    driverEmail: "",
+    driverIds: [],
     passengers: 1,
     purpose: "",
     notes: "",
@@ -454,24 +482,6 @@ function onVehicleChange() {
   }
 }
 
-function onDriverChange(selected) {
-  if (typeof selected === "object" && selected !== null) {
-    reservationForm.value.driverName = `${selected.firstName || ""} ${selected.lastName || ""}`.trim();
-    if (selected.email) {
-      reservationForm.value.driverEmail = selected.email;
-    }
-    return;
-  }
-
-  const name = String(selected || "").trim();
-  const matched = validDrivers.value.find(
-    (d) => `${d.firstName || ""} ${d.lastName || ""}`.trim().toLowerCase() === name.toLowerCase()
-  );
-  if (matched?.email) {
-    reservationForm.value.driverEmail = matched.email;
-  }
-}
-
 function validateCreateForm() {
   const errors = {};
   if (selectedVehicleIds().length === 0) {
@@ -510,10 +520,14 @@ async function handleCreateReservation() {
     : reservationForm.value.destinationName?.name?.trim();
 
   const vehicleIds = selectedVehicleIds();
+  const driverIds = Array.isArray(reservationForm.value.driverIds)
+    ? reservationForm.value.driverIds
+    : [];
   const payload = {
     ...reservationForm.value,
     vehicleIds,
     vehicleId: vehicleIds[0] ?? null,
+    driverIds,
     destinationName: dest,
     passengers: parseInt(reservationForm.value.passengers, 10) || 1,
   };
@@ -928,14 +942,21 @@ onMounted(async () => {
               <div class="text-body-1 font-weight-medium">{{ selectedReservation.areaName || "None" }}</div>
             </v-col>
             <v-col cols="12" sm="6">
-              <div class="text-caption text-medium-emphasis">Driver</div>
+              <div class="text-caption text-medium-emphasis">
+                {{ driversOnReservation(selectedReservation).length > 1 ? "Drivers" : "Driver" }}
+              </div>
               <div class="text-body-1 font-weight-medium">
-                <span v-if="selectedReservation.driverName">
-                  {{ formatPersonName(selectedReservation.driverName) }}
-                  <span v-if="selectedReservation.driverEmail" class="text-caption text-medium-emphasis">
-                    ({{ selectedReservation.driverEmail }})
-                  </span>
-                </span>
+                <template v-if="driversOnReservation(selectedReservation).length">
+                  <div
+                    v-for="driver in driversOnReservation(selectedReservation)"
+                    :key="driver.id || driver.name"
+                  >
+                    {{ formatPersonName(driver.name) || driver.name }}
+                    <span v-if="driver.email" class="text-caption text-medium-emphasis">
+                      ({{ driver.email }})
+                    </span>
+                  </div>
+                </template>
                 <span v-else class="text-medium-emphasis">No driver assigned</span>
               </div>
             </v-col>
@@ -1048,28 +1069,22 @@ onMounted(async () => {
             </v-col>
           </v-row>
 
-          <v-row density="comfortable">
-            <v-col cols="12" sm="6">
-              <v-combobox
-                v-model="reservationForm.driverName"
-                :items="driverOptions"
-                label="Driver Name"
-                variant="outlined"
-                class="mb-3"
-                clearable
-                @update:model-value="onDriverChange"
-              />
-            </v-col>
-            <v-col cols="12" sm="6">
-              <v-text-field
-                v-model="reservationForm.driverEmail"
-                type="email"
-                label="Driver Email"
-                variant="outlined"
-                class="mb-3"
-              />
-            </v-col>
-          </v-row>
+          <v-select
+            v-model="reservationForm.driverIds"
+            :items="driverChoices"
+            item-title="title"
+            item-value="id"
+            label="Drivers"
+            hint="Select every driver for this trip"
+            no-data-text="No valid drivers."
+            persistent-hint
+            multiple
+            chips
+            closable-chips
+            clearable
+            variant="outlined"
+            class="mb-3"
+          />
 
           <v-text-field
             v-model="reservationForm.purpose"
