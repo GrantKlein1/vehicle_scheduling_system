@@ -332,8 +332,8 @@ Users is the new page on dev: system and area admins. Maintenance and requestors
             class="slide arch-slide slide--stepped"
             data-slide="8"
             data-steps="6"
-            data-arch-captions='["Full deployment map — press → to walk each live request path.","Step 1 — Load the app: Browser → Apache (HTTPS) → static Vue bundle returns.","Step 2 — API call: Browser → Apache → ProxyPass /vehicle-t4 → Express → MySQL, then JSON back.","Step 3 — Sign-in: Browser → Google ID token → Express verifies with Google → session row in MySQL.","Step 4 — Reservation email: Express → SMTP → staff inboxes on submit / approve / deny.","Step 5 — Assistant: Express → Vercel (HMAC /api/chat) → Groq; tool calls back to Express; user confirms POST /reservations."]'
-            data-step-notes='["CI: push to main runs tests, SSH-deploys dist + backend, systemctl restart vehicle-t4-backend.","Apache serves the built Vue app over HTTPS — no Node in the browser.","Express on :3024 behind ProxyPass; Sequelize uses MySQL on the same host.","Google OAuth restricted to @eagles.oc.edu; JWT session stored server-side.","Nodemailer SMTP notifies requestors and area admins on lifecycle events.","Assistant never books directly — draft in UI, create via Express POST /reservations."]'
+            data-arch-captions='["One trip, start to finish. Press → and stay on the same request.","Step 1 — Open the site. Browser → Apache (HTTPS) → the Vue app comes back. Nothing hits MySQL yet.","Step 2 — Sign in. Browser gets a Google ID token → Express checks it with Google → a session row is stored in MySQL.","Step 3 — Use that session. Browser → Apache → /vehicle-t4 → Express reads the session, then MySQL, and JSON comes back.","Step 4 — Change the reservation. Express → SMTP emails the requestor and admins on submit, approve, or deny.","Step 5 — Or ask the assistant. Express → Vercel (HMAC /api/chat) → Groq. The user confirms, then the same POST /reservations books the vehicle."]'
+            data-step-notes='["Walk this as one user: open the site, sign in, load data, then email or the assistant. Presenter: Lorenzo Santinelli.","Apache serves the built Vue app over HTTPS. The login screen does not call Express.","Google OAuth is limited to @eagles.oc.edu. This is the first MySQL write: the session row.","Every later screen uses this path. Express loads the session and user, then the rows for that screen.","Nodemailer sends from Express. The browser does not send the mail.","The assistant only drafts. Booking is still Express POST /reservations."]'
           >
             <header class="slide-header">
               <h2 class="slide-title">Deployment architecture</h2>
@@ -401,7 +401,7 @@ Users is the new page on dev: system and area admins. Maintenance and requestors
                       <rect x="1380" y="350" width="310" height="90" rx="10" />
                       <text class="arch-title" x="1535" y="395" text-anchor="middle">SMTP</text>
                     </g>
-                    <g id="node-vercel" class="arch-node arch-node--accent">
+                    <g id="node-vercel" class="arch-node">
                       <rect x="1380" y="520" width="310" height="90" rx="10" />
                       <text class="arch-title" x="1535" y="565" text-anchor="middle">Vercel assistant</text>
                     </g>
