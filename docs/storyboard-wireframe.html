@@ -1,0 +1,528 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Oklahoma Christian Vehicle Scheduling — UI Storyboard &amp; Wireframe</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <script>
+    if (!getComputedStyle(document.documentElement).getPropertyValue("--foreground").trim()) {
+      const tokens = {
+        "--background": "#ffffff",
+        "--content": "#f6f7fb",
+        "--card": "#f9f9ff",
+        "--card-border": "#d6d3d6",
+        "--border": "#857373",
+        "--foreground": "#1c1b1f",
+        "--muted-foreground": "#5c5558",
+        "--primary": "#801328",
+        "--primary-foreground": "#ffffff",
+        "--success": "#2e7d32",
+        "--warning": "#e65100",
+        "--error": "#b3261e",
+      };
+      for (const [k, v] of Object.entries(tokens)) {
+        document.documentElement.style.setProperty(k, v);
+      }
+    }
+  </script>
+  <style>
+    .wf-dashed {
+      border-style: dashed;
+    }
+    .wf-grid-bg {
+      background-image: radial-gradient(color-mix(in srgb, var(--border) 55%, transparent) 1px, transparent 1px);
+      background-size: 16px 16px;
+    }
+  </style>
+</head>
+<body class="bg-transparent text-[var(--foreground)] antialiased p-0 m-0">
+  <div class="w-full space-y-4 py-2 min-w-0">
+    <!-- Storyboard Header & Swimlane Filter -->
+    <div class="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[var(--card-border)]">
+      <div>
+        <h1 class="text-base font-bold text-[var(--foreground)]">
+          Oklahoma Christian Vehicle Scheduling — Low-Fidelity UI Storyboard
+        </h1>
+        <p class="text-xs text-[var(--muted-foreground)]">
+          Vue.js 3 + Vuetify frontend &middot; Left-to-right user flows across Shared Entry, Requestor, Area Admin, and System Admin
+        </p>
+      </div>
+      <div class="flex flex-wrap items-center gap-1.5 text-xs" role="group" aria-label="Filter swimlanes">
+        <button type="button" data-filter="all" class="filter-btn px-2.5 py-1 rounded border border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-foreground)] font-medium cursor-pointer">
+          All Swimlanes
+        </button>
+        <button type="button" data-filter="requestor" class="filter-btn px-2.5 py-1 rounded border border-[var(--card-border)] bg-[var(--card)] text-[var(--foreground)] font-medium cursor-pointer">
+          1. Requestor
+        </button>
+        <button type="button" data-filter="area-admin" class="filter-btn px-2.5 py-1 rounded border border-[var(--card-border)] bg-[var(--card)] text-[var(--foreground)] font-medium cursor-pointer">
+          2. Area Admin
+        </button>
+        <button type="button" data-filter="system-admin" class="filter-btn px-2.5 py-1 rounded border border-[var(--card-border)] bg-[var(--card)] text-[var(--foreground)] font-medium cursor-pointer">
+          3. System Admin
+        </button>
+      </div>
+    </div>
+
+    <!-- Horizontal Storyboard Canvas -->
+    <div class="w-full overflow-x-auto rounded-lg border border-[var(--card-border)] bg-[var(--content)] wf-grid-bg p-4">
+      <div class="min-w-[1380px] flex gap-6 items-stretch">
+
+        <!-- LEFT COLUMN: SHARED ENTRY POINT -->
+        <div class="w-[300px] shrink-0 flex flex-col justify-center">
+          <div class="mb-2 text-xs font-bold uppercase tracking-wider text-[var(--muted-foreground)]">
+            Shared Entry Point
+          </div>
+          <div class="rounded-lg border-2 border-[var(--border)] bg-[var(--card)] shadow-sm overflow-hidden">
+            <!-- Top Bar (Minimal on Login) -->
+            <div class="px-3 py-2 border-b border-[var(--card-border)] bg-[var(--background)] flex items-center justify-between text-xs">
+              <span class="font-semibold text-[var(--foreground)]">MenuBar (Signed Out)</span>
+              <span class="px-1.5 py-0.5 rounded border border-[var(--card-border)] text-[var(--muted-foreground)]">/login</span>
+            </div>
+            <!-- Login Wireframe Body -->
+            <div class="p-5 flex flex-col items-center text-center space-y-3">
+              <div class="w-12 h-12 rounded-full border-2 border-[var(--primary)] bg-[var(--background)] flex items-center justify-center text-xs font-bold text-[var(--primary)]">
+                CAR
+              </div>
+              <div>
+                <div class="text-xs uppercase tracking-wider text-[var(--muted-foreground)]">Oklahoma Christian</div>
+                <div class="text-sm font-bold text-[var(--foreground)]">Vehicle Scheduling</div>
+              </div>
+              <div class="text-xs text-[var(--muted-foreground)]">
+                Sign in with your OC Google account.
+              </div>
+              <div class="w-full py-2 px-3 rounded border-2 border-[var(--primary)] bg-[var(--background)] text-xs font-semibold text-[var(--primary)]">
+                [G] Sign in with Google
+              </div>
+              <div class="text-xs text-[var(--muted-foreground)] pt-1">
+                Use an @eagles.oc.edu account. First sign-in creates your account.
+              </div>
+            </div>
+          </div>
+
+          <!-- Role Routing Legend -->
+          <div class="mt-4 space-y-2 text-xs">
+            <div class="flex items-center gap-2 px-2.5 py-1.5 rounded border border-[var(--card-border)] bg-[var(--card)]">
+              <span class="font-bold text-[var(--primary)]">&rarr;</span>
+              <span><strong>Requestor:</strong> routes to <code class="text-[var(--foreground)]">/reservations</code></span>
+            </div>
+            <div class="flex items-center gap-2 px-2.5 py-1.5 rounded border border-[var(--card-border)] bg-[var(--card)]">
+              <span class="font-bold text-[var(--primary)]">&rarr;</span>
+              <span><strong>Area Admin:</strong> routes to <code class="text-[var(--foreground)]">/management</code></span>
+            </div>
+            <div class="flex items-center gap-2 px-2.5 py-1.5 rounded border border-[var(--card-border)] bg-[var(--card)]">
+              <span class="font-bold text-[var(--primary)]">&rarr;</span>
+              <span><strong>System Admin:</strong> routes to <code class="text-[var(--foreground)]">/management</code></span>
+            </div>
+          </div>
+        </div>
+
+        <!-- RIGHT SIDE: THREE HORIZONTAL SWIMLANES -->
+        <div class="flex-1 flex flex-col gap-6">
+
+          <!-- ========================================================= -->
+          <!-- SWIMLANE 1: REQUESTOR FLOW -->
+          <!-- ========================================================= -->
+          <section data-lane="requestor" class="swimlane rounded-xl border border-[var(--card-border)] bg-[var(--background)] p-4 space-y-3">
+            <div class="flex items-center justify-between border-b border-[var(--card-border)] pb-2">
+              <div class="flex items-center gap-2">
+                <span class="px-2 py-0.5 rounded bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-bold">Swimlane 1</span>
+                <h2 class="text-sm font-bold text-[var(--foreground)]">Requestor Flow</h2>
+              </div>
+              <span class="text-xs text-[var(--muted-foreground)]">Route on login: /reservations &middot; Nav: Reservation</span>
+            </div>
+
+            <div class="flex items-start gap-3">
+              <!-- Arrow from Login -->
+              <div class="shrink-0 self-center flex flex-col items-center text-xs text-[var(--muted-foreground)] w-24 text-center">
+                <span class="px-2 py-0.5 rounded-full border border-[var(--card-border)] bg-[var(--card)] text-[var(--foreground)] font-medium">Sign in (Requestor)</span>
+                <span class="text-base font-bold text-[var(--primary)]">&rarr;</span>
+              </div>
+
+              <!-- Screen 1.1: My Reservations (Master-Detail) -->
+              <div class="w-[410px] shrink-0 rounded-lg border-2 border-[var(--border)] bg-[var(--card)] overflow-hidden">
+                <!-- Persistent MenuBar -->
+                <div class="px-2.5 py-1.5 bg-[var(--primary)] text-[var(--primary-foreground)] flex items-center justify-between text-xs">
+                  <div class="flex items-center gap-2 font-medium">
+                    <span class="underline">Reservation</span>
+                  </div>
+                  <div class="flex items-center gap-2">
+                    <span class="px-1.5 py-0.5 rounded bg-black/20">[AI]</span>
+                    <span class="px-1.5 py-0.5 rounded bg-black/20">JD &middot; Requestor &middot; Sign out</span>
+                  </div>
+                </div>
+                <!-- Page Body -->
+                <div class="p-3 space-y-2.5 text-xs">
+                  <div class="flex items-center justify-between">
+                    <span class="font-bold text-sm">My Reservations</span>
+                    <span class="px-2 py-1 rounded bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold">+ Add Reservation</span>
+                  </div>
+                  <!-- Filter Bar -->
+                  <div class="p-2 rounded border border-[var(--card-border)] bg-[var(--background)] flex items-center justify-between gap-2">
+                    <div class="flex flex-wrap gap-1">
+                      <span class="px-1.5 py-0.5 rounded bg-[var(--primary)] text-[var(--primary-foreground)]">All</span>
+                      <span class="px-1.5 py-0.5 rounded border border-[var(--card-border)]">Pending</span>
+                      <span class="px-1.5 py-0.5 rounded border border-[var(--card-border)]">Approved</span>
+                      <span class="px-1.5 py-0.5 rounded border border-[var(--card-border)]">Denied</span>
+                      <span class="px-1.5 py-0.5 rounded border border-[var(--card-border)]">Cancelled</span>
+                    </div>
+                    <span class="px-2 py-0.5 rounded border border-[var(--card-border)] text-[var(--muted-foreground)] shrink-0">[Search...]</span>
+                  </div>
+                  <!-- Master-Detail Split -->
+                  <div class="grid grid-cols-12 gap-2">
+                    <div class="col-span-5 rounded border border-[var(--card-border)] bg-[var(--background)] p-2 space-y-1.5">
+                      <div class="font-semibold text-[var(--muted-foreground)]">Reservation List</div>
+                      <div class="p-1.5 rounded border border-[var(--primary)] bg-[var(--card)]">
+                        <div class="font-semibold">2022 Ford Transit</div>
+                        <div class="text-[var(--muted-foreground)]">Edmond HS &middot; Nov 2</div>
+                        <span class="inline-block mt-0.5 px-1.5 rounded border border-[var(--warning)] text-[var(--warning)]">pending</span>
+                      </div>
+                      <div class="p-1.5 rounded border border-[var(--card-border)]">
+                        <div class="font-semibold">2023 Chevy Malibu</div>
+                        <div class="text-[var(--muted-foreground)]">Guthrie HS &middot; Nov 3</div>
+                        <span class="inline-block mt-0.5 px-1.5 rounded border border-[var(--success)] text-[var(--success)]">approved</span>
+                      </div>
+                    </div>
+                    <div class="col-span-7 rounded border border-[var(--card-border)] bg-[var(--background)] p-2 space-y-1.5">
+                      <div class="flex items-center justify-between">
+                        <span class="font-bold">Reservation #1</span>
+                        <span class="px-1.5 rounded border border-[var(--warning)] text-[var(--warning)]">pending</span>
+                      </div>
+                      <div class="text-[var(--muted-foreground)]">Requested on YYYY-MM-DD HH:mm</div>
+                      <div class="grid grid-cols-2 gap-1 pt-1 border-t border-[var(--card-border)]">
+                        <div><span class="text-[var(--muted-foreground)]">Vehicle(s):</span> Ford Transit</div>
+                        <div><span class="text-[var(--muted-foreground)]">Destination:</span> Edmond HS</div>
+                        <div><span class="text-[var(--muted-foreground)]">Time Window:</span> 08:00-12:00</div>
+                        <div><span class="text-[var(--muted-foreground)]">Area:</span> Athletics</div>
+                        <div><span class="text-[var(--muted-foreground)]">Driver:</span> Sam Driver</div>
+                        <div><span class="text-[var(--muted-foreground)]">Passengers:</span> 4</div>
+                      </div>
+                      <div><span class="text-[var(--muted-foreground)]">Purpose / Notes:</span> Campus visit</div>
+                      <div class="p-1 rounded border border-[var(--error)] text-[var(--error)] wf-dashed">
+                        Denial Reason alert (shown if denied)
+                      </div>
+                      <div class="flex flex-wrap gap-1.5 pt-1">
+                        <span class="px-2 py-0.5 rounded border border-[var(--error)] text-[var(--error)]">Cancel Reservation</span>
+                        <span class="px-2 py-0.5 rounded border border-[var(--primary)] text-[var(--primary)]">Request Service</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Arrow: Click Add Reservation -->
+              <div class="shrink-0 self-center flex flex-col items-center text-xs text-[var(--muted-foreground)] w-24 text-center">
+                <span class="px-2 py-0.5 rounded-full border border-[var(--card-border)] bg-[var(--card)] text-[var(--foreground)] font-medium">Click "Add Reservation"</span>
+                <span class="text-base font-bold text-[var(--primary)]">&rarr;</span>
+              </div>
+
+              <!-- Screen 1.2: Request Vehicle Modal -->
+              <div class="w-[310px] shrink-0 rounded-lg border-2 border-[var(--border)] wf-dashed bg-[var(--card)] overflow-hidden">
+                <div class="px-3 py-2 border-b border-[var(--card-border)] bg-[var(--background)] flex items-center justify-between text-xs">
+                  <span class="font-bold">Modal: Request Vehicle</span>
+                  <span class="text-[var(--muted-foreground)]">v-dialog</span>
+                </div>
+                <div class="p-3 space-y-1.5 text-xs">
+                  <div class="p-1.5 rounded border border-[var(--card-border)] bg-[var(--background)]">Vehicles * (multi-select: Van, Car, Truck, Golf Cart)</div>
+                  <div class="p-1.5 rounded border border-[var(--card-border)] bg-[var(--background)]">Destination * (combobox)</div>
+                  <div class="grid grid-cols-2 gap-1.5">
+                    <div class="p-1.5 rounded border border-[var(--card-border)] bg-[var(--background)]">Start (datetime-local) *</div>
+                    <div class="p-1.5 rounded border border-[var(--card-border)] bg-[var(--background)]">End (datetime-local) *</div>
+                  </div>
+                  <div class="grid grid-cols-2 gap-1.5">
+                    <div class="p-1.5 rounded border border-[var(--card-border)] bg-[var(--background)]">Area (dropdown)</div>
+                    <div class="p-1.5 rounded border border-[var(--card-border)] bg-[var(--background)]">Passengers (number)</div>
+                  </div>
+                  <div class="grid grid-cols-2 gap-1.5">
+                    <div class="p-1.5 rounded border border-[var(--card-border)] bg-[var(--background)]">Driver Name (combobox)</div>
+                    <div class="p-1.5 rounded border border-[var(--card-border)] bg-[var(--background)]">Driver Email</div>
+                  </div>
+                  <div class="p-1.5 rounded border border-[var(--card-border)] bg-[var(--background)]">Purpose of Trip / Notes</div>
+                  <div class="flex justify-end gap-2 pt-1.5">
+                    <span class="px-2 py-1 rounded border border-[var(--card-border)]">Cancel</span>
+                    <span class="px-2 py-1 rounded bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold">Submit Request</span>
+                  </div>
+                  <div class="text-[var(--muted-foreground)] pt-1">
+                    &larr; Submit closes modal, shows snackbar &amp; refreshes My Reservations
+                  </div>
+                </div>
+              </div>
+
+              <!-- Arrow: Secondary Modals -->
+              <div class="shrink-0 self-center flex flex-col items-center text-xs text-[var(--muted-foreground)] w-24 text-center">
+                <span class="px-2 py-0.5 rounded-full border border-[var(--card-border)] bg-[var(--card)] text-[var(--foreground)] font-medium">Cancel / Service</span>
+                <span class="text-base font-bold text-[var(--primary)]">&rarr;</span>
+              </div>
+
+              <!-- Screen 1.3: Secondary Dialogs -->
+              <div class="w-[240px] shrink-0 space-y-2.5">
+                <div class="rounded-lg border-2 border-[var(--border)] wf-dashed bg-[var(--card)] p-3 text-xs space-y-1.5">
+                  <div class="font-bold">Cancel Reservation Modal</div>
+                  <div class="text-[var(--muted-foreground)]">Confirm releasing vehicle for other trips.</div>
+                  <div class="flex justify-end gap-1.5">
+                    <span class="px-2 py-0.5 rounded border border-[var(--card-border)]">Keep</span>
+                    <span class="px-2 py-0.5 rounded border border-[var(--error)] text-[var(--error)]">Yes, Cancel</span>
+                  </div>
+                </div>
+                <div class="rounded-lg border-2 border-[var(--border)] wf-dashed bg-[var(--card)] p-3 text-xs space-y-1.5">
+                  <div class="font-bold">Service Request Modal</div>
+                  <div class="text-[var(--muted-foreground)]">For approved/active trips:</div>
+                  <div class="p-1 rounded border border-[var(--card-border)] bg-[var(--background)]">Vehicle &middot; Request &middot; Details</div>
+                  <div class="flex justify-end gap-1.5">
+                    <span class="px-2 py-0.5 rounded bg-[var(--primary)] text-[var(--primary-foreground)]">Submit</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- ========================================================= -->
+          <!-- SWIMLANE 2: AREA ADMIN FLOW -->
+          <!-- ========================================================= -->
+          <section data-lane="area-admin" class="swimlane rounded-xl border border-[var(--card-border)] bg-[var(--background)] p-4 space-y-3">
+            <div class="flex items-center justify-between border-b border-[var(--card-border)] pb-2">
+              <div class="flex items-center gap-2">
+                <span class="px-2 py-0.5 rounded bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-bold">Swimlane 2</span>
+                <h2 class="text-sm font-bold text-[var(--foreground)]">Area Admin Flow</h2>
+              </div>
+              <span class="text-xs text-[var(--muted-foreground)]">Route on login: /management &middot; Nav: Vehicle, Destination, Driver, Reservation, Management</span>
+            </div>
+
+            <div class="flex items-start gap-3">
+              <!-- Arrow from Login -->
+              <div class="shrink-0 self-center flex flex-col items-center text-xs text-[var(--muted-foreground)] w-24 text-center">
+                <span class="px-2 py-0.5 rounded-full border border-[var(--card-border)] bg-[var(--card)] text-[var(--foreground)] font-medium">Sign in (Area Admin)</span>
+                <span class="text-base font-bold text-[var(--primary)]">&rarr;</span>
+              </div>
+
+              <!-- Screen 2.1: Management (Area-Scoped) -->
+              <div class="w-[410px] shrink-0 rounded-lg border-2 border-[var(--border)] bg-[var(--card)] overflow-hidden">
+                <div class="px-2.5 py-1.5 bg-[var(--primary)] text-[var(--primary-foreground)] flex items-center justify-between text-xs">
+                  <div class="flex items-center gap-1.5 font-medium truncate">
+                    <span>Vehicle</span><span>Destination</span><span>Driver</span><span>Reservation</span><span class="underline">Management</span>
+                  </div>
+                  <div class="flex items-center gap-1.5 shrink-0">
+                    <span class="px-1.5 py-0.5 rounded bg-black/20">[AI]</span>
+                    <span class="px-1.5 py-0.5 rounded bg-black/20">Area Admin &middot; Athletics</span>
+                  </div>
+                </div>
+                <div class="p-3 space-y-2.5 text-xs">
+                  <div class="flex items-center justify-between">
+                    <span class="font-bold text-sm">Management (Area-Scoped)</span>
+                    <span class="px-2 py-0.5 rounded border border-[var(--primary)] text-[var(--primary)]">Refresh</span>
+                  </div>
+                  <!-- Tabs -->
+                  <div class="flex gap-2 border-b border-[var(--card-border)] pb-1.5">
+                    <span class="px-2 py-0.5 rounded bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold">Pending Approvals [2]</span>
+                    <span class="px-2 py-0.5 rounded border border-[var(--card-border)]">Weekly Calendar</span>
+                    <span class="px-2 py-0.5 rounded border border-[var(--card-border)]">Maintenance [1]</span>
+                  </div>
+                  <!-- Pending Approvals Tab Content -->
+                  <div class="p-2 rounded border border-[var(--card-border)] bg-[var(--background)] space-y-1.5">
+                    <div class="flex flex-wrap gap-1.5 text-[var(--muted-foreground)]">
+                      <span class="px-1.5 py-0.5 rounded border border-[var(--card-border)]">[Search]</span>
+                      <span class="px-1.5 py-0.5 rounded border border-[var(--card-border)]">[Vehicle Filter]</span>
+                      <span class="px-1.5 py-0.5 rounded border border-[var(--card-border)]">[Start Date Range]</span>
+                    </div>
+                    <div class="p-2 rounded border border-[var(--card-border)] space-y-1">
+                      <div class="flex justify-between font-semibold">
+                        <span>Requestor: Jane Doe &middot; Nov 2, 08:00-12:00</span>
+                        <span>Athletics</span>
+                      </div>
+                      <div class="text-[var(--muted-foreground)]">Requested Vehicle: 2022 Ford Transit &middot; Dest: Edmond HS</div>
+                      <div class="flex flex-wrap gap-1.5 pt-1">
+                        <span class="px-2 py-0.5 rounded bg-[var(--success)] text-white">Approve</span>
+                        <span class="px-2 py-0.5 rounded bg-[var(--error)] text-white">Deny</span>
+                        <span class="px-2 py-0.5 rounded border border-[var(--primary)] text-[var(--primary)]">Reassign Vehicles</span>
+                        <span class="px-2 py-0.5 rounded border border-[var(--card-border)]">View Details</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Arrow: Modals & Tabs -->
+              <div class="shrink-0 self-center flex flex-col items-center text-xs text-[var(--muted-foreground)] w-24 text-center">
+                <span class="px-2 py-0.5 rounded-full border border-[var(--card-border)] bg-[var(--card)] text-[var(--foreground)] font-medium">Click "Deny" / Switch Tab</span>
+                <span class="text-base font-bold text-[var(--primary)]">&rarr;</span>
+              </div>
+
+              <!-- Screen 2.2: Deny/Reassign Modals + Calendar & Maintenance Tabs -->
+              <div class="w-[310px] shrink-0 space-y-2.5 text-xs">
+                <div class="rounded-lg border-2 border-[var(--border)] wf-dashed bg-[var(--card)] p-2.5 space-y-1">
+                  <div class="font-bold">Modals: Deny &amp; Reassign Vehicles</div>
+                  <div class="p-1.5 rounded border border-[var(--card-border)] bg-[var(--background)]">Deny: Reason textarea * &rarr; Confirm Denial (updates queue)</div>
+                  <div class="p-1.5 rounded border border-[var(--card-border)] bg-[var(--background)]">Reassign: Available vehicles in area &rarr; Save</div>
+                </div>
+                <div class="rounded-lg border-2 border-[var(--border)] bg-[var(--card)] p-2.5 space-y-1">
+                  <div class="font-bold">Tab: Weekly Calendar</div>
+                  <div class="p-1.5 rounded border border-[var(--card-border)] bg-[var(--background)] text-[var(--muted-foreground)]">
+                    Mon&ndash;Sun schedule grid of area reservations
+                  </div>
+                </div>
+                <div class="rounded-lg border-2 border-[var(--border)] bg-[var(--card)] p-2.5 space-y-1">
+                  <div class="font-bold">Tab: Maintenance (Area-Scoped)</div>
+                  <div class="text-[var(--muted-foreground)]">Filters: Needs Service | In Repair / Out of Service | All</div>
+                  <div class="p-1.5 rounded border border-[var(--card-border)] bg-[var(--background)]">
+                    Open Service Requests &middot; Quick Service Log &middot; Status (Available / Checked Out / In Repair / Out of Service)
+                  </div>
+                </div>
+              </div>
+
+              <!-- Arrow: Nav Bar Pages -->
+              <div class="shrink-0 self-center flex flex-col items-center text-xs text-[var(--muted-foreground)] w-24 text-center">
+                <span class="px-2 py-0.5 rounded-full border border-[var(--card-border)] bg-[var(--card)] text-[var(--foreground)] font-medium">Click Nav Link</span>
+                <span class="text-base font-bold text-[var(--primary)]">&rarr;</span>
+              </div>
+
+              <!-- Screen 2.3: Area-Accessible Nav Pages -->
+              <div class="w-[240px] shrink-0 rounded-lg border-2 border-[var(--border)] bg-[var(--card)] p-3 text-xs space-y-2">
+                <div class="font-bold">Area Admin Nav Pages</div>
+                <div class="p-2 rounded border border-[var(--card-border)] bg-[var(--background)]">
+                  <div class="font-semibold">Vehicle (/vehicle)</div>
+                  <div class="text-[var(--muted-foreground)]">Master-detail fleet: Add Vehicle, Edit, Delete, Mileage &amp; Service Logs</div>
+                </div>
+                <div class="p-2 rounded border border-[var(--card-border)] bg-[var(--background)]">
+                  <div class="font-semibold">Destination &amp; Driver</div>
+                  <div class="text-[var(--muted-foreground)]">/destination &amp; /driver CRUD tables</div>
+                </div>
+                <div class="p-2 rounded border border-[var(--card-border)] bg-[var(--background)]">
+                  <div class="font-semibold">Vehicle Reservations (/reservations)</div>
+                  <div class="text-[var(--muted-foreground)]">Approve, Deny, Cancel, Edit Vehicles (area + own)</div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- ========================================================= -->
+          <!-- SWIMLANE 3: SYSTEM ADMIN FLOW -->
+          <!-- ========================================================= -->
+          <section data-lane="system-admin" class="swimlane rounded-xl border border-[var(--card-border)] bg-[var(--background)] p-4 space-y-3">
+            <div class="flex items-center justify-between border-b border-[var(--card-border)] pb-2">
+              <div class="flex items-center gap-2">
+                <span class="px-2 py-0.5 rounded bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-bold">Swimlane 3</span>
+                <h2 class="text-sm font-bold text-[var(--foreground)]">System Admin Flow</h2>
+              </div>
+              <span class="text-xs text-[var(--muted-foreground)]">Route on login: /management &middot; Nav: Vehicle, Destination, Driver, Area, Reservation, Management</span>
+            </div>
+
+            <div class="flex items-start gap-3">
+              <!-- Arrow from Login -->
+              <div class="shrink-0 self-center flex flex-col items-center text-xs text-[var(--muted-foreground)] w-24 text-center">
+                <span class="px-2 py-0.5 rounded-full border border-[var(--card-border)] bg-[var(--card)] text-[var(--foreground)] font-medium">Sign in (System Admin)</span>
+                <span class="text-base font-bold text-[var(--primary)]">&rarr;</span>
+              </div>
+
+              <!-- Screen 3.1: Management (Global Scope) -->
+              <div class="w-[410px] shrink-0 rounded-lg border-2 border-[var(--border)] bg-[var(--card)] overflow-hidden">
+                <div class="px-2.5 py-1.5 bg-[var(--primary)] text-[var(--primary-foreground)] flex items-center justify-between text-xs">
+                  <div class="flex items-center gap-1.5 font-medium truncate">
+                    <span>Vehicle</span><span>Dest</span><span>Driver</span><span>Area</span><span>Reservation</span><span class="underline">Management</span>
+                  </div>
+                  <div class="flex items-center gap-1.5 shrink-0">
+                    <span class="px-1.5 py-0.5 rounded bg-black/20">[AI]</span>
+                    <span class="px-1.5 py-0.5 rounded bg-black/20">System Admin</span>
+                  </div>
+                </div>
+                <div class="p-3 space-y-2.5 text-xs">
+                  <div class="flex items-center justify-between">
+                    <span class="font-bold text-sm">Management (Global Scope)</span>
+                    <span class="px-2 py-0.5 rounded border border-[var(--primary)] text-[var(--primary)]">Refresh</span>
+                  </div>
+                  <div class="flex gap-2 border-b border-[var(--card-border)] pb-1.5">
+                    <span class="px-2 py-0.5 rounded bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold">Pending Approvals</span>
+                    <span class="px-2 py-0.5 rounded border border-[var(--card-border)]">Weekly Calendar</span>
+                    <span class="px-2 py-0.5 rounded border border-[var(--card-border)]">Maintenance</span>
+                  </div>
+                  <div class="p-2 rounded border border-[var(--card-border)] bg-[var(--background)] space-y-1.5">
+                    <div class="flex flex-wrap gap-1.5">
+                      <span class="px-1.5 py-0.5 rounded border border-[var(--primary)] text-[var(--primary)] font-medium">[Area Filter: All Areas]</span>
+                      <span class="px-1.5 py-0.5 rounded border border-[var(--card-border)] text-[var(--muted-foreground)]">[Vehicle] [Dates]</span>
+                    </div>
+                    <div class="text-[var(--muted-foreground)]">
+                      Global oversight across all areas: Approve, Deny, Reassign Vehicles, Weekly Calendar, and Fleet Maintenance.
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Arrow: Click Area / Vehicle -->
+              <div class="shrink-0 self-center flex flex-col items-center text-xs text-[var(--muted-foreground)] w-24 text-center">
+                <span class="px-2 py-0.5 rounded-full border border-[var(--card-border)] bg-[var(--card)] text-[var(--foreground)] font-medium">Click "Vehicle" / "Area"</span>
+                <span class="text-base font-bold text-[var(--primary)]">&rarr;</span>
+              </div>
+
+              <!-- Screen 3.2: Global Fleet & Area Admin Management -->
+              <div class="w-[310px] shrink-0 space-y-2.5 text-xs">
+                <div class="rounded-lg border-2 border-[var(--border)] bg-[var(--card)] p-3 space-y-1.5">
+                  <div class="flex items-center justify-between">
+                    <span class="font-bold">Vehicle (/vehicle — Global CRUD)</span>
+                    <span class="px-1.5 py-0.5 rounded bg-[var(--primary)] text-[var(--primary-foreground)]">Add Vehicle</span>
+                  </div>
+                  <div class="p-1.5 rounded border border-[var(--card-border)] bg-[var(--background)] text-[var(--muted-foreground)]">
+                    Category, Year/Make/Model, VIN, License Plate, Capacity, Assigned Area, Status &middot; Edit / Delete &middot; Mileage &amp; Service Logs
+                  </div>
+                </div>
+                <div class="rounded-lg border-2 border-[var(--border)] bg-[var(--card)] p-3 space-y-1.5">
+                  <div class="flex items-center justify-between">
+                    <span class="font-bold">Area (/area — System Admin Only)</span>
+                    <span class="px-1.5 py-0.5 rounded bg-[var(--primary)] text-[var(--primary-foreground)]">Add Area</span>
+                  </div>
+                  <div class="p-1.5 rounded border border-[var(--card-border)] bg-[var(--background)] text-[var(--muted-foreground)]">
+                    Master-detail areas (Edit / Delete) + <strong>Area Admins panel</strong> (Assign / Remove Area Admin by email)
+                  </div>
+                </div>
+              </div>
+
+              <!-- Arrow: Click Reservation / Dest / Driver -->
+              <div class="shrink-0 self-center flex flex-col items-center text-xs text-[var(--muted-foreground)] w-24 text-center">
+                <span class="px-2 py-0.5 rounded-full border border-[var(--card-border)] bg-[var(--card)] text-[var(--foreground)] font-medium">Click "Reservation"</span>
+                <span class="text-base font-bold text-[var(--primary)]">&rarr;</span>
+              </div>
+
+              <!-- Screen 3.3: Global Reservations & Catalogs -->
+              <div class="w-[240px] shrink-0 space-y-2.5 text-xs">
+                <div class="rounded-lg border-2 border-[var(--border)] bg-[var(--card)] p-3 space-y-1.5">
+                  <div class="font-bold">Vehicle Reservations (/reservations)</div>
+                  <div class="p-1.5 rounded border border-[var(--card-border)] bg-[var(--background)] text-[var(--muted-foreground)]">
+                    Global master-detail view of all reservations across every area: Approve, Deny, Cancel, and Reassign Vehicles.
+                  </div>
+                </div>
+                <div class="rounded-lg border-2 border-[var(--border)] bg-[var(--card)] p-3 space-y-1">
+                  <div class="font-bold">Destination &amp; Driver (/destination, /driver)</div>
+                  <div class="text-[var(--muted-foreground)]">Global CRUD tables for all campus destinations and approved drivers.</div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const buttons = document.querySelectorAll(".filter-btn");
+    const lanes = document.querySelectorAll(".swimlane");
+
+    buttons.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const target = btn.getAttribute("data-filter");
+        buttons.forEach((b) => {
+          const active = b === btn;
+          b.classList.toggle("bg-[var(--primary)]", active);
+          b.classList.toggle("text-[var(--primary-foreground)]", active);
+          b.classList.toggle("border-[var(--primary)]", active);
+          b.classList.toggle("bg-[var(--card)]", !active);
+          b.classList.toggle("text-[var(--foreground)]", !active);
+          b.classList.toggle("border-[var(--card-border)]", !active);
+        });
+        lanes.forEach((lane) => {
+          const laneId = lane.getAttribute("data-lane");
+          lane.style.display = target === "all" || target === laneId ? "" : "none";
+        });
+      });
+    });
+  </script>
+</body>
+</html>
