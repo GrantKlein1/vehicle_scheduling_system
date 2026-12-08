@@ -20,44 +20,53 @@
 
   function vehicleSvg() {
     return `<svg class="deck-vehicle-svg" viewBox="0 0 ${VEHICLE_VB_W} ${VEHICLE_VB_H}" width="${VEHICLE_W}" height="${VEHICLE_H}" aria-hidden="true" focusable="false">
-      <g class="deck-pickup">
-        <circle cx="46" cy="61" r="9" fill="#3d3d3d"/>
-        <circle cx="46" cy="61" r="4.5" fill="#9aa0a6"/>
-        <circle cx="120" cy="61" r="9" fill="#3d3d3d"/>
-        <circle cx="120" cy="61" r="4.5" fill="#9aa0a6"/>
+      <defs>
+        <mask id="arches">
+          <rect x="0" y="0" width="168" height="70" fill="#fff"/>
+          <circle cx="44" cy="55" r="12" fill="#000"/>
+          <circle cx="132" cy="55" r="12" fill="#000"/>
+        </mask>
+      </defs>
+      <g>
+        <circle cx="44" cy="55" r="9.5" fill="#3d3d3d"/>
+        <circle cx="44" cy="55" r="4.6" fill="#9aa0a6"/>
+        <circle cx="132" cy="55" r="9.5" fill="#3d3d3d"/>
+        <circle cx="132" cy="55" r="4.6" fill="#9aa0a6"/>
 
-        <path fill="#6a1021" d="M10 53H158V56H10Z"/>
+        <g mask="url(#arches)">
+          <path fill="#801328" d="
+            M6 55
+            L6 33
+            Q6 31.5 7.5 31.5
+            L62 31.5
+            L62 15
+            Q62 12.5 64.5 12.5
+            L97 12.5
+            Q99 12.5 100.2 14.2
+            L109.5 29
+            L154 31
+            Q160 31.3 160 36
+            L160 52
+            Q160 55 157 55
+            Z"/>
+          <path fill="#6a1021" d="M6 49 L160 49 L160 55 L6 55 Z" opacity="0.55"/>
+          <path fill="#6a1021" d="M9 31.5 L60 31.5 L60 35 L9 35 Z" opacity="0.45"/>
+          <line x1="14" y1="32" x2="14" y2="49" stroke="#5a0e1c" stroke-width="0.9"/>
+          <line x1="62" y1="31.5" x2="62" y2="49" stroke="#5a0e1c" stroke-width="0.9"/>
+        </g>
 
-        <path fill="#801328" d="
-          M12 51V40H50L54 38L58 23.5H97.5L103.5 26.5V32.2
-          L109 34.5L162 40.5V51H12Z"/>
-
-        <path fill="#6a1021" d="M14 39.5H48V44.5H14Z"/>
-        <path fill="none" stroke="#5a0e1c" stroke-width="1" d="M12 40V51"/>
-        <path fill="none" stroke="#6a1021" stroke-width="0.65" d="M50 38V51" opacity="0.75"/>
-
-        <path fill="#6a1021" opacity="0.42" d="M109 34.5H158V41H109Z"/>
-
-        <rect x="157" y="42.5" width="8.5" height="8.5" rx="0.8" fill="#6a1021"/>
-        <rect x="159" y="44.5" width="1.3" height="6" fill="#430a16"/>
-        <rect x="161.8" y="44.5" width="1.3" height="6" fill="#430a16"/>
-        <rect x="164.6" y="44.5" width="1.3" height="6" fill="#430a16"/>
-        <rect x="151" y="45.5" width="5" height="3.8" rx="1" fill="#ebe3e5"/>
-
-        <rect x="12" y="44.2" width="2.8" height="4.8" rx="0.7" fill="#5c0f1d"/>
-
-        <path fill="#c8d8e8" d="M102 32.2L106.2 26.8L99 25.3L95.8 30.2Z"/>
-        <path fill="#801328" d="M102 32.2L106.2 26.8L104.8 26.5L101.5 31.2Z"/>
-        <rect x="77.2" y="26.2" width="13.8" height="8.3" rx="0.8" fill="#c8d8e8"/>
-        <rect x="70.2" y="27.2" width="5.3" height="7.3" rx="0.8" fill="#b8c8d8"/>
-
-        <path fill="#801328" d="M109 26.2H112.2V29H109.8L109 28.2Z"/>
-
-        <line x1="90.5" y1="34.8" x2="90.5" y2="51" stroke="#6a1021" stroke-width="0.75"/>
-        <rect x="92.5" y="44.5" width="4.5" height="1.5" rx="0.45" fill="#6a1021"/>
-
-        <ellipse cx="46" cy="51.2" rx="11.5" ry="4.5" fill="#801328"/>
-        <ellipse cx="120" cy="51.2" rx="11.5" ry="4.5" fill="#801328"/>
+        <rect x="66" y="16.5" width="8" height="11" rx="1.2" fill="#b8c8d8"/>
+        <path fill="#c8d8e8" d="M77 16.5 L95.5 16.5 L95.5 27.5 L77 27.5 Z"/>
+        <path fill="#c8d8e8" d="M98.2 16.5 L101 16.8 L107.6 27.5 L98.2 27.5 Z"/>
+        <path d="M76 16 L76 49" stroke="#5a0e1c" stroke-width="0.8" opacity="0.8"/>
+        <path d="M97 28.5 L97 49" stroke="#5a0e1c" stroke-width="0.8" opacity="0.8"/>
+        <rect x="79" y="32" width="5.5" height="1.6" rx="0.8" fill="#5a0e1c"/>
+        <path fill="#6a1021" d="M100 29.5 L103.5 29.5 L103.5 32.5 L100.8 32.5 Z"/>
+        <path d="M110 33.5 L156 35" stroke="#6a1021" stroke-width="0.8" opacity="0.7"/>
+        <rect x="154.5" y="36.5" width="5" height="4.5" rx="1" fill="#ebe3e5"/>
+        <rect x="159.2" y="37" width="1.2" height="9" fill="#430a16"/>
+        <rect x="156" y="46" width="5" height="4" rx="1" fill="#6a1021"/>
+        <rect x="6.3" y="36" width="2.4" height="6" rx="0.7" fill="#ffdad9" opacity="0.85"/>
       </g>
     </svg>`;
   }
@@ -115,7 +124,7 @@
     const startX = -VEHICLE_W * 0.45;
     const endX = STAGE_W + VEHICLE_W * 0.35;
     const baseY = STAGE_H * 0.58;
-    const wheelY = baseY + (61 / VEHICLE_VB_H) * VEHICLE_H;
+    const wheelY = baseY + (55 / VEHICLE_VB_H) * VEHICLE_H;
     let lastDustX = startX;
 
     const started = performance.now();
