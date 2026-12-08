@@ -136,8 +136,15 @@ async function clickControl(label) {
   if (!control) {
     throw new Error(`Missing control ${label}`);
   }
+  const href = control.getAttribute("href");
   control.click();
   await flushPromises();
+  if (href && href.startsWith("/")) {
+    const path = href.split("?")[0];
+    await vi.waitFor(() => {
+      expect(router.currentRoute.value.path).toBe(path);
+    });
+  }
 }
 
 async function clickDialogButton(label) {

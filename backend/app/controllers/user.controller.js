@@ -86,6 +86,14 @@ export async function updateUser(req, res) {
       if (isSystemAdmin(user)) {
         return res.status(403).json({ message: "Area admins cannot change a system admin." });
       }
+      if (user.role === ROLES.AREA_ADMIN) {
+        return res.status(403).json({ message: "Area admins cannot change an area admin." });
+      }
+      if (user.role !== ROLES.REQUESTOR && user.role !== ROLES.MAINTENANCE) {
+        return res.status(403).json({
+          message: "Area admins can only change requestors and maintenance users.",
+        });
+      }
       if (role === ROLES.SYSTEM_ADMIN) {
         return res.status(403).json({ message: "Area admins cannot assign the system admin role." });
       }

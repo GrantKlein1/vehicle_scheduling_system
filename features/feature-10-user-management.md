@@ -96,7 +96,7 @@ Feature 1 creates accounts at Google sign-in and keeps the stored role. Feature 
 - **FR-011:** Route `/users` (name `users`) MUST require a session. No session redirects to `login`. A signed-in system admin, legacy `admin`, or `area_admin` MUST stay on `users`. A `maintenance` user MUST be redirected to `management`. A `requestor` MUST be redirected to `reservations`.
 - **FR-012:** This feature MUST NOT create user rows. New accounts remain the Feature 1 Google sign-in path. Feature 5's assign and remove area-admin actions remain available on the area screen. A system admin MAY delete a user. An area admin MUST NOT delete a user.
 - **FR-013:** When the signed-in user saves their own row, the browser session MUST store the returned `role`, `areaId`, and `areaName`. If that role is no longer a system admin or an area admin, the app MUST leave `/users` for that role's home (`management` or `reservations`).
-- **FR-014:** An area admin MUST NOT change a user whose stored role is `system_admin` or legacy `admin`. That `PUT` MUST return HTTP `403` with `{ "message": "Area admins cannot change a system admin." }` and the row MUST stay unchanged. An area admin MUST NOT set `role` to `system_admin`. That `PUT` MUST return HTTP `403` with `{ "message": "Area admins cannot assign the system admin role." }` and the row MUST stay unchanged. The area admin edit dialog MUST omit **System Admin** and MUST hide **Edit user** on a system admin.
+- **FR-014:** An area admin MUST NOT change a user whose stored role is `system_admin` or legacy `admin`. That `PUT` MUST return HTTP `403` with `{ "message": "Area admins cannot change a system admin." }` and the row MUST stay unchanged. An area admin MUST NOT change a user whose stored role is `area_admin`. That `PUT` MUST return HTTP `403` with `{ "message": "Area admins cannot change an area admin." }` and the row MUST stay unchanged. An area admin may change only a `requestor` or a `maintenance` user. An area admin MUST NOT set `role` to `system_admin`. That `PUT` MUST return HTTP `403` with `{ "message": "Area admins cannot assign the system admin role." }` and the row MUST stay unchanged. The area admin edit dialog MUST omit **System Admin** and MUST hide **Edit user** on a system admin and on an area admin.
 - **FR-015:** `DELETE /api/user/users/:userId` MUST return HTTP `200` with `{ "message": "User was deleted successfully." }` and remove the user. Sessions, reservations, and service requests that person requested are removed with the row. A `service_requests.closedById` that pointed at the deleted user MUST be set to null before the user is removed, and that service request MUST remain. The signed-in system admin MUST NOT delete their own account: HTTP `400` with `{ "message": "You cannot delete your own account." }`. Deleting the last system admin MUST return HTTP `400` with `{ "message": "At least one system admin is required." }` and the row MUST stay. The users screen shows **Delete user** only for a system admin, and not on that person's own row. Confirming delete uses the dialog title **Delete this user?** and the button **Delete**.
 - **FR-016:** `GET /api/user/areas` MUST return areas as `{ "id", "name" }` ordered by name, then id, for the edit dialog. It MUST NOT change Feature 5 area create, update, or delete, which stay system-admin only.
 
@@ -120,7 +120,7 @@ Feature 1 creates accounts at Google sign-in and keeps the stored role. Feature 
 - A stored legacy `admin` is offered in the edit dialog as **System Admin** (`system_admin`). Saving that choice rewrites the row to `system_admin` through the existing user hook.
 - Updating the signed-in user to `requestor` or `maintenance` updates the session and sends them home, so the menu drops **Users** on the next view. Saving yourself as `area_admin` or `system_admin` stays on `/users`.
 - A `requestor` or `maintenance` token on the user routes: HTTP `403` with `"Admin role required."` on list, area list, and update, and `"System admin role required."` on delete. The same visitor who opens `/users` is sent to that role's home. **Users** is not in their menu.
-- An area admin who tries to change a system admin, assign `system_admin`, or delete a user is refused. The users screen hides **Edit user** on a system admin and hides **Delete user** for the area admin.
+- An area admin who tries to change a system admin, change an area admin, assign `system_admin`, or delete a user is refused. The users screen hides **Edit user** on a system admin and on an area admin, and hides **Delete user** for the area admin.
 - A visitor with no session who opens `/users` is redirected to `login`. A user API call with no token is HTTP `401`.
 - Deleting the signed-in system admin, or the last system admin, is refused and the row stays.
 
@@ -129,18 +129,18 @@ Feature 1 creates accounts at Google sign-in and keeps the stored role. Feature 
 - **SC-001:** Every Gherkin scenario in this feature has at least one automated test before merge.
 - **SC-002:** A system admin can open **Users** from the menu, find a person, change that person's role and area, and delete another user in one manual pass.
 - **SC-003:** `npm test` passes for `backend/tests/users.test.js`, `frontend/tests/Users.test.js`, `frontend/tests/MenuBar.test.js`, and `frontend/tests/router.test.js`.
-- **SC-004:** An area admin can open **Users**, view the list, and edit a non-system-admin. An area admin cannot delete a user or change a system admin. A requestor, maintenance user, and signed-out visitor cannot see **Users** or call the user API.
+- **SC-004:** An area admin can open **Users**, view the list, and edit a requestor or a maintenance user. An area admin cannot delete a user, change a system admin, or change an area admin. A requestor, maintenance user, and signed-out visitor cannot see **Users** or call the user API.
 
 ---
 
 ## Data Ownership & Isolation
 
-User rows are a shared directory. A system admin or an area admin may read the directory. A system admin may change any user's role and area, and may delete a user. An area admin may change role and area for anyone who is not a system admin. This feature does not treat a user row as private to that person.
+User rows are a shared directory. A system admin or an area admin may read the directory. A system admin may change any user's role and area, and may delete a user. An area admin may change role and area only for a requestor or a maintenance user. This feature does not treat a user row as private to that person.
 
 | Rule | Requirement |
 |------|-------------|
 | **Read scope** | `GET /api/user/users` returns every user when the caller is a system admin or an area admin |
-| **Write scope** | `PUT /api/user/users/:userId` may change `role` and `areaId`. A system admin may change any user. An area admin may not change a system admin and may not assign `system_admin` |
+| **Write scope** | `PUT /api/user/users/:userId` may change `role` and `areaId`. A system admin may change any user. An area admin may change a requestor or a maintenance user, and may not change a system admin, change an area admin, or assign `system_admin` |
 | **Create scope** | No create. Google sign-in (Feature 1) creates accounts |
 | **Delete scope** | `DELETE /api/user/users/:userId` is system-admin only. The caller cannot delete their own account or the last system admin |
 | **Other roles** | `requestor` and `maintenance` receive `403` `{ "message": "Admin role required." }` on list, area list, and update, and `{ "message": "System admin role required." }` on delete |
@@ -228,7 +228,7 @@ A non-area-admin role is stored with `areaId` null and `areaName` null even when
 - An empty list shows **No users yet.**
 - When the list has people, the first person is selected. The left pane has a search field labeled **Search users** (`placeholder` **Search users**) and a count of `{n} users`. Each row shows the person's name, email, and a role chip: **Requestor**, **System Admin**, **Area Admin**, or **Maintenance**. A legacy `admin` chip reads **System Admin**.
 - Search matches name, email, role label, and area name, case-insensitive. No matches show **No users match your search.**
-- The detail pane shows the selected name, email, role label (**System Admin**, **Area Admin · {area}**, **Maintenance**, or **Requestor**), and **Area** (`areaName`, or **None**). The edit control is an icon button with `aria-label` **Edit user**. An area admin does not see **Edit user** when the selected person is a system admin. A system admin also sees `aria-label` **Delete user** unless that row is their own account.
+- The detail pane shows the selected name, email, role label (**System Admin**, **Area Admin · {area}**, **Maintenance**, or **Requestor**), and **Area** (`areaName`, or **None**). The edit control is an icon button with `aria-label` **Edit user**. An area admin does not see **Edit user** when the selected person is a system admin or an area admin. A system admin also sees `aria-label` **Delete user** unless that row is their own account.
 
 ### [Dialog: Edit user]
 
@@ -471,6 +471,18 @@ Shared baseline: system admin `admin@eagles.oc.edu` with role `system_admin`; ar
 * **Then** the response status is `403` with `{ "message": "Area admins cannot assign the system admin role." }`
 * **And** the stored `role` is still `requestor`
 
+#### Scenario: Area admin updates a maintenance user
+* **Given** an area admin is signed in
+* **When** that user changes a maintenance user to `requestor`
+* **Then** the response status is `200`
+* **And** the stored `role` is `requestor` and `areaId` is null
+
+#### Scenario: Area admin cannot change an area admin
+* **Given** an area admin is signed in
+* **When** that user changes another area admin to `requestor`
+* **Then** the response status is `403` with `{ "message": "Area admins cannot change an area admin." }`
+* **And** the stored `role` is still `area_admin`
+
 #### Scenario: Area admin cannot change a system admin
 * **Given** an area admin is signed in
 * **When** that user changes a system admin to `requestor`
@@ -503,6 +515,11 @@ Shared baseline: system admin `admin@eagles.oc.edu` with role `system_admin`; ar
 * **Given** an area admin is viewing a requestor
 * **Then** **Delete user** is not shown
 * **And** **Edit user** is shown
+
+#### Scenario: Area admin does not see Edit user on an area admin
+* **Given** an area admin is viewing another area admin
+* **Then** **Edit user** is not shown
+* **And** **Edit user** is shown for a maintenance user
 
 #### Scenario: Area admin does not see Edit user on a system admin
 * **Given** an area admin is viewing a system admin
@@ -579,12 +596,15 @@ Shared baseline: system admin `admin@eagles.oc.edu` with role `system_admin`; ar
 | US-10.6 | Area admin lists users | `backend/tests/users.test.js` | `it("Area admin lists users")` |
 | US-10.6 | Area admin updates a requestor | `backend/tests/users.test.js` | `it("Area admin updates a requestor")` |
 | US-10.6 | Area admin cannot assign the system admin role | `backend/tests/users.test.js` | `it("Area admin cannot assign the system admin role")` |
+| US-10.6 | Area admin updates a maintenance user | `backend/tests/users.test.js` | `it("Area admin updates a maintenance user")` |
+| US-10.6 | Area admin cannot change an area admin | `backend/tests/users.test.js` | `it("Area admin cannot change an area admin")` |
 | US-10.6 | Area admin cannot change a system admin | `backend/tests/users.test.js` | `it("Area admin cannot change a system admin")` |
 | US-10.6 | Area admin cannot delete a user | `backend/tests/users.test.js` | `it("Area admin cannot delete a user")` |
 | US-10.6 | Area admin can list areas for assignment | `backend/tests/users.test.js` | `it("Area admin can list areas for assignment")` |
 | US-10.6 | Area admin sees Users in the menu | `frontend/tests/MenuBar.test.js` | `it("Area admin sees Users in the menu")` |
 | US-10.6 | Area admin can navigate to the users page | `frontend/tests/router.test.js` | `it("Area admin can navigate to the users page")` |
 | US-10.6 | Delete user is hidden for an area admin | `frontend/tests/Users.test.js` | `it("Delete user is hidden for an area admin")` |
+| US-10.6 | Area admin does not see Edit user on an area admin | `frontend/tests/Users.test.js` | `it("Area admin does not see Edit user on an area admin")` |
 | US-10.6 | Area admin does not see Edit user on a system admin | `frontend/tests/Users.test.js` | `it("Area admin does not see Edit user on a system admin")` |
 | US-10.6 | Area admin role list omits System Admin | `frontend/tests/Users.test.js` | `it("Area admin role list omits System Admin")` |
 | US-10.7 | System admin deletes a user | `backend/tests/users.test.js` | `it("System admin deletes a user")` |

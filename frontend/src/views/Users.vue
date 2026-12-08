@@ -1,7 +1,13 @@
 <script setup>
 import { computed, onMounted, ref } from "vue";
 import { useRouter } from "vue-router";
-import { formatRoleLabel, homeRouteForUser, isAnyAdmin, isSystemAdmin } from "../config/roles.js";
+import {
+  formatRoleLabel,
+  homeRouteForUser,
+  isAnyAdmin,
+  isAreaAdmin,
+  isSystemAdmin,
+} from "../config/roles.js";
 import { currentUser, setCurrentUser } from "../config/session.js";
 import { deleteUser, listAssignableAreas, listUsers, updateUser } from "../services/userServices.js";
 
@@ -71,7 +77,10 @@ const canEditSelected = computed(() => {
   if (canDeleteUsers.value) {
     return true;
   }
-  return !isSystemAdmin(selectedUser.value);
+  if (!isAreaAdmin(currentUser.value)) {
+    return false;
+  }
+  return selectedUser.value.role === "requestor" || selectedUser.value.role === "maintenance";
 });
 
 const canDeleteSelected = computed(() => {

@@ -273,6 +273,33 @@ describe("Feature 10 — User Management", () => {
     expect(refreshed.role).toBe(ROLES.REQUESTOR);
   });
 
+  it("Area admin updates a maintenance user", async () => {
+    const caller = await signIn(ROLES.AREA_ADMIN, athletics.id);
+    const maintenance = await signIn(ROLES.MAINTENANCE);
+
+    const response = await authed(caller.token)
+      .put(`/api/user/users/${maintenance.user.id}`)
+      .send({ role: ROLES.REQUESTOR });
+
+    expect(response.status).toBe(200);
+    expect(response.body.user.role).toBe(ROLES.REQUESTOR);
+    expect(response.body.user.areaId).toBeNull();
+  });
+
+  it("Area admin cannot change an area admin", async () => {
+    const caller = await signIn(ROLES.AREA_ADMIN, athletics.id);
+    const other = await signIn(ROLES.AREA_ADMIN, athletics.id, "other-admin@eagles.oc.edu");
+
+    const response = await authed(caller.token)
+      .put(`/api/user/users/${other.user.id}`)
+      .send({ role: ROLES.REQUESTOR });
+
+    expect(response.status).toBe(403);
+    expect(response.body).toEqual({ message: "Area admins cannot change an area admin." });
+    const refreshed = await db.user.findByPk(other.user.id);
+    expect(refreshed.role).toBe(ROLES.AREA_ADMIN);
+  });
+
   it("Area admin cannot change a system admin", async () => {
     const caller = await signIn(ROLES.AREA_ADMIN, athletics.id);
 

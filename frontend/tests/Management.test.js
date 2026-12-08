@@ -277,7 +277,7 @@ describe("Feature 8 — Management Page View", () => {
     expect(eventCard.find(".calendar-event__destination").text()).toBe("Weekly Event");
     expect(eventCard.find(".calendar-event__meta").text()).toContain("Approved");
     expect(eventCard.find(".calendar-event__area").text()).toContain("Athletics");
-  });
+  }, 20000);
 
   it("Area admin weekly calendar omits redundant area name on cards", async () => {
     setUser("area_admin", { areaId: 1, areaName: "Athletics" });

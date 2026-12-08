@@ -197,6 +197,50 @@ describe("Feature 10 — User Management", () => {
     expect(wrapper.find("[aria-label='Edit user']").exists()).toBe(true);
   });
 
+  it("Area admin does not see Edit user on an area admin", async () => {
+    userServices.listUsers.mockResolvedValue({
+      data: [
+        ...sampleUsers,
+        {
+          id: 4,
+          fName: "Riley",
+          lName: "Coach",
+          email: "riley@eagles.oc.edu",
+          role: "area_admin",
+          areaId: 5,
+          areaName: "Athletics",
+        },
+        {
+          id: 5,
+          fName: "Morgan",
+          lName: "Maint",
+          email: "morgan@eagles.oc.edu",
+          role: "maintenance",
+          areaId: null,
+          areaName: null,
+        },
+      ],
+    });
+    setCurrentUser({
+      userId: 9,
+      fName: "Casey",
+      lName: "Coach",
+      email: "coach@eagles.oc.edu",
+      role: "area_admin",
+      areaId: 5,
+      areaName: "Athletics",
+      token: "session-token",
+    });
+    const { wrapper } = await mountView();
+    const riley = wrapper.findAll(".v-list-item").find((item) => item.text().includes("Riley Coach"));
+    await riley.trigger("click");
+    expect(wrapper.find("[aria-label='Edit user']").exists()).toBe(false);
+
+    const morgan = wrapper.findAll(".v-list-item").find((item) => item.text().includes("Morgan Maint"));
+    await morgan.trigger("click");
+    expect(wrapper.find("[aria-label='Edit user']").exists()).toBe(true);
+  });
+
   it("Area admin does not see Edit user on a system admin", async () => {
     setCurrentUser({
       userId: 9,

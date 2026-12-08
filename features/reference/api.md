@@ -443,7 +443,7 @@ This list is for the user edit dialog. Creating, renaming, and deleting areas st
 }
 ```
 
-`role` must be `requestor`, `system_admin`, `area_admin`, or `maintenance`. An `area_admin` requires `areaId` of an existing area. Every other role is saved with `areaId` null, even if the body includes an area. The last remaining system admin cannot be given another role. An area admin cannot change a user who is a system admin, and cannot set `role` to `system_admin`.
+`role` must be `requestor`, `system_admin`, `area_admin`, or `maintenance`. An `area_admin` requires `areaId` of an existing area. Every other role is saved with `areaId` null, even if the body includes an area. The last remaining system admin cannot be given another role. An area admin can change a requestor or a maintenance user. An area admin cannot change a user who is a system admin or an area admin, and cannot set `role` to `system_admin`.
 
 **200** `{ "message": "User was updated successfully.", "user": { ...same shape as the list... } }`
 
@@ -456,6 +456,10 @@ This list is for the user edit dialog. Creating, renaming, and deleting areas st
 **400** `{ "message": "At least one system admin is required." }`
 
 **403** `{ "message": "Area admins cannot change a system admin." }`
+
+**403** `{ "message": "Area admins cannot change an area admin." }`
+
+**403** `{ "message": "Area admins can only change requestors and maintenance users." }`
 
 **403** `{ "message": "Area admins cannot assign the system admin role." }`
 
