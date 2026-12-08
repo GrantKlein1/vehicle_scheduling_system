@@ -60,7 +60,7 @@ Feature 1 creates accounts at Google sign-in and keeps the stored role. Feature 
 **Acceptance scenarios:** see ### US-10.5 under Acceptance Criteria
 
 ### US-10.6: Area admins view and edit users
-**As an** area admin
+**As a** area admin
 **I want** **Users** in the menu so I can view people and change their role and area
 **So that** I can maintain accounts without being able to delete them or change a system admin
 
