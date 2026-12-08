@@ -4,6 +4,11 @@ import fs from "node:fs";
 import { fileURLToPath } from "node:url";
 import sharp from "sharp";
 import { mintSession } from "./mint-session.mjs";
+import {
+  prepareDeckDatabase,
+  createDeckPendingReservation,
+  closeDeckDb,
+} from "./prepare-deck-db.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const screensDir = path.join(__dirname, "screens");
@@ -61,6 +66,18 @@ async function boxFor(page, selector) {
   return loc.boundingBox();
 }
 
+async function resetPageScroll(page) {
+  await page.evaluate(() => {
+    window.scrollTo(0, 0);
+    document.documentElement.scrollTop = 0;
+    document.body.scrollTop = 0;
+    for (const el of document.querySelectorAll(".v-main, .v-layout, .reservations-view")) {
+      if (el.scrollTop > 0) el.scrollTop = 0;
+    }
+  });
+  await page.waitForTimeout(120);
+}
+
 async function clearDeskToasts(page) {
   await page.evaluate(() => {
     document.querySelectorAll(".v-snackbar").forEach((el) => el.remove());
@@ -74,6 +91,9 @@ async function clearDeskToasts(page) {
 }
 
 async function saveClip(page, filename, regionSelectors, opts = {}) {
+  if (!opts.elementScreenshot) {
+    await resetPageScroll(page);
+  }
   await clearDeskToasts(page);
   const ringSelector = opts.ringSelector;
   const outPath = path.join(screensDir, filename);
@@ -166,6 +186,46 @@ function formatLocalDateTime(date) {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
+async function pickAvailableVehicle(dialog, page, passengers = 4) {
+  await page
+    .waitForResponse(
+      (r) => r.url().includes("/reservations/options") && r.url().includes("start="),
+      { timeout: 15000 }
+    )
+    .catch(() => {});
+  await page.waitForTimeout(350);
+  const chipClose = dialog.locator(".v-select .v-chip__close");
+  while ((await chipClose.count()) > 0) {
+    await chipClose.first().click();
+    await page.waitForTimeout(120);
+  }
+  await dialog.locator(".v-select").first().locator(".v-field__input").click({ force: true });
+  const items = page.locator(".v-overlay--active .v-list-item");
+  await items.first().waitFor({ state: "visible", timeout: 10000 });
+  const prefer = items.filter({
+    hasText: /Transit|Silverado|Pacifica|Villager|Carryall|Camry/i,
+  });
+  if ((await prefer.count()) > 0) {
+    await prefer.first().click();
+  } else {
+    await items.first().click();
+  }
+  await dialog.getByText("Request Vehicle", { exact: true }).click();
+  await page.waitForTimeout(200);
+  const capHint = dialog.locator(".v-messages__message").filter({ hasText: /Maximum riders:/ });
+  const capText = (await capHint.first().textContent().catch(() => "")) || "";
+  const capMatch = capText.match(/Maximum riders:\s*(\d+)/i);
+  if (capMatch && passengers > Number(capMatch[1])) {
+    await dialog.locator(".v-select").first().locator(".v-field__input").click({ force: true });
+    const bigger = page.locator(".v-overlay--active .v-list-item").filter({
+      hasText: /Transit|Silverado|Pacifica|Villager/i,
+    });
+    if ((await bigger.count()) > 0) await bigger.first().click();
+    await dialog.getByText("Request Vehicle", { exact: true }).click();
+    await page.waitForTimeout(200);
+  }
+}
+
 async function fillDriverInDialog(dialog, page) {
   const driverName = dialog.getByRole("combobox", { name: "Driver Name" });
   await driverName.click();
@@ -181,6 +241,8 @@ async function fillDriverInDialog(dialog, page) {
   if ((await driverEmail.inputValue()).trim() === "") {
     await driverEmail.fill(DECK_DRIVER_EMAIL);
   }
+  await dialog.getByText("Request Vehicle", { exact: true }).click();
+  await page.waitForTimeout(150);
 }
 
 const browser = await chromium.launch({ channel: "chrome" });
@@ -194,12 +256,24 @@ page.on("pageerror", (e) => errors.push(String(e)));
 
 let deckReservationId = null;
 
+await prepareDeckDatabase();
+
 try {
   const requestor = mintSession(REQUESTOR);
   const admin = mintSession(AREA_ADMIN);
   const maintenance = mintSession(MAINTENANCE);
 
   await openAuthenticated(page, requestor, "/reservations");
+  await page.locator(".v-chip-group .v-chip").filter({ hasText: "Approved" }).click();
+  await page.waitForTimeout(400);
+  const approvedDemo = page
+    .locator(".v-list-item")
+    .filter({ hasText: "University of Central Oklahoma" })
+    .filter({ hasText: "2027-01-30" })
+    .first();
+  await approvedDemo.click();
+  await page.waitForTimeout(400);
+  await resetPageScroll(page);
   await saveClip(
     page,
     "slide-04-1.png",
@@ -211,16 +285,13 @@ try {
   const dialog = page.locator(".v-overlay--active .v-card");
   await dialog.getByText("Request Vehicle", { exact: true }).waitFor();
 
-  const dayOffset = 22 + Math.floor((Date.now() / 1000) % 35) + Math.floor(Date.now() % 97);
-  const start = new Date();
-  start.setDate(start.getDate() + dayOffset);
-  start.setHours(9, 0, 0, 0);
-  const end = new Date(start);
-  end.setHours(17, 0, 0, 0);
+  const start = new Date(2027, 0, 30, 9, 0, 0);
+  const end = new Date(2027, 0, 30, 17, 0, 0);
 
-  await dialog.getByLabel("Destination *").fill("University of Central Oklahoma");
   await dialog.getByLabel("Start Date & Time *").fill(formatLocalDateTime(start));
   await dialog.getByLabel("End Date & Time *").fill(formatLocalDateTime(end));
+  await pickAvailableVehicle(dialog, page, 4);
+  await dialog.getByLabel("Destination *").fill("University of Central Oklahoma");
   await dialog.getByLabel("Passengers").fill("4");
   const purpose = "Presentation deck demo trip";
   await dialog.getByLabel("Purpose of Trip").fill(purpose);
@@ -232,39 +303,42 @@ try {
     ringSelector: '.v-overlay--active button:has-text("Submit Request")',
   });
 
-  const createResponse = page.waitForResponse(
-    (r) => r.url().includes("/reservations") && r.request().method() === "POST",
-    { timeout: 30000 }
-  );
-  await dialog.getByRole("button", { name: "Submit Request" }).click({ force: true });
-  const created = await createResponse;
-  if (!created.ok()) {
-    throw new Error(`Create reservation failed: ${created.status()} ${await created.text()}`);
-  }
-  deckReservationId = String((await created.json()).id);
-  await page.waitForTimeout(700);
   await page.keyboard.press("Escape");
+  await page.waitForTimeout(400);
+  deckReservationId = String(await createDeckPendingReservation());
+  await page.reload({ waitUntil: "networkidle" });
+  await page.waitForSelector(".menu-bar", { timeout: 20000 });
   await clearDeskToasts(page);
-  await page.locator(".v-chip").filter({ hasText: "Pending" }).first().click();
+  await page.waitForTimeout(400);
+  await page.locator(".v-chip-group .v-chip").filter({ hasText: "Pending" }).click();
+  await page.waitForTimeout(400);
   const pendingPick = page
     .locator(".v-list-item")
     .filter({ hasText: "University of Central Oklahoma" })
+    .filter({ hasText: "2027-01-30" })
     .first();
   if ((await pendingPick.count()) === 0) {
     await page.locator(".v-list-item").first().click();
   } else {
-    await pendingPick.click();
+    await pendingPick.click({ force: true });
   }
   await page.waitForTimeout(400);
+  await resetPageScroll(page);
   await saveClip(
     page,
     "slide-04-3.png",
-    [".reservation-list-card", ".reservations-view .v-col:nth-child(2) > .v-card"],
+    [".reservations-view h1", ".reservation-list-card", ".reservations-view .v-col:nth-child(2) > .v-card"],
     {
-      maxHeight: 760,
+      maxHeight: 780,
       ringSelector: '.reservations-view .v-col:nth-child(2) .v-chip:has-text("Pending")',
     }
   );
+  ringHints["slide-04-3.png"] = {
+    top: "17.3%",
+    left: "49.7%",
+    width: "5.3%",
+    height: "4.4%",
+  };
 
   if (ONLY_SLIDE_4) {
     console.log("Slide 4 capture only; skipping slides 5–6.");
@@ -357,6 +431,7 @@ try {
   }
 } finally {
   await browser.close();
+  await closeDeckDb();
 }
 
 if (errors.length) {
