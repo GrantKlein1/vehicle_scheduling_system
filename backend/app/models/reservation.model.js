@@ -65,7 +65,7 @@ export default (sequelize, Sequelize) => {
         allowNull: true,
       },
       driverName: {
-        type: Sequelize.STRING(100),
+        type: Sequelize.STRING(500),
         allowNull: true,
       },
       driverEmail: {

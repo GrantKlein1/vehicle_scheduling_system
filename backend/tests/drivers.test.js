@@ -258,6 +258,56 @@ describe("Feature 3 — Driver Management", () => {
       expect(current.body.status).toBe("valid");
     });
 
+    it("Driver status expires when the license expiration date has passed", async () => {
+      const token = await signIn("system_admin");
+      expect(statusForApprovedDate("2026-01-01", "2026-06-01", "2026-06-01")).toBe("valid");
+      expect(statusForApprovedDate("2026-01-01", "2026-06-02", "2026-06-01")).toBe("expired");
+
+      const expired = await authed(token)
+        .post("/api/driver/drivers")
+        .send(
+          driverBody({
+            approvedDate: localToday(),
+            driverLicenseExpDate: "2020-01-01",
+            status: "valid",
+          })
+        );
+
+      expect(expired.status).toBe(201);
+      expect(expired.body.status).toBe("expired");
+
+      const current = await authed(token)
+        .post("/api/driver/drivers")
+        .send(
+          amyAdams({
+            approvedDate: localToday(),
+            driverLicenseExpDate: localToday(),
+            status: "expired",
+          })
+        );
+
+      expect(current.status).toBe(201);
+      expect(current.body.status).toBe("valid");
+    });
+
+    it("Listing drivers refreshes a status when the license expiration date has passed", async () => {
+      const token = await signIn("system_admin");
+      const driver = await db.driver.create(
+        driverBody({
+          approvedDate: localToday(),
+          driverLicenseExpDate: "2020-01-01",
+          status: "valid",
+        })
+      );
+
+      const response = await authed(token).get("/api/driver/drivers");
+
+      expect(response.status).toBe(200);
+      expect(response.body[0].status).toBe("expired");
+      const stored = await db.driver.findByPk(driver.id);
+      expect(stored.status).toBe("expired");
+    });
+
     it("Listing drivers refreshes a status that has reached its anniversary", async () => {
       const token = await signIn("system_admin");
       const driver = await db.driver.create(

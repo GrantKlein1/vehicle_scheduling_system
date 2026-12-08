@@ -12,8 +12,10 @@ import {
   refreshReservationStatuses,
   reservationScopeWhere,
   UNAVAILABLE_VEHICLE_STATUSES,
+  reservationAssignmentIncludes,
   validateReservationInput,
   vehicleDisplayName,
+  writeReservationDrivers,
   writeReservationVehicles,
 } from "../services/reservationQueries.js";
 
@@ -54,6 +56,7 @@ export async function createReservation(req, res) {
       areaName: finalAreaName,
       passengers: storedPassengers,
       purpose: storedPurpose,
+      drivers,
       driverName: storedDriverName,
       driverEmail: storedDriverEmail,
       notes: storedNotes,
@@ -115,6 +118,12 @@ export async function createReservation(req, res) {
     if (written.error) {
       await reservation.destroy();
       return res.status(written.error.status).json({ message: written.error.message });
+    }
+
+    const writtenDrivers = await writeReservationDrivers(reservation, drivers);
+    if (writtenDrivers.error) {
+      await reservation.destroy();
+      return res.status(writtenDrivers.error.status).json({ message: writtenDrivers.error.message });
     }
 
     await dispatchReservationEmail({ reservation, event: "submitted", actor: req.user });
@@ -195,14 +204,7 @@ export async function listReservations(req, res) {
 
     const reservations = await db.reservation.findAll({
       where: whereClause,
-      include: [
-        {
-          model: db.reservationVehicle,
-          as: "assignedVehicles",
-          attributes: ["id", "vehicleId", "vehicleName"],
-          separate: true,
-        },
-      ],
+      include: reservationAssignmentIncludes(),
       order: [
         ["start", "DESC"],
         ["id", "DESC"],
@@ -365,6 +367,10 @@ export async function changeReservationVehicles(req, res) {
       return res.status(400).json({ message: "This reservation's vehicles cannot be changed." });
     }
 
+    const loaded = await loadReservation(reservation.id);
+    const driverIds = (loaded?.assignedDrivers || [])
+      .map((row) => row.driverId)
+      .filter((id) => id != null);
     const validated = await validateReservationInput(
       {
         vehicleId: req.body?.vehicleId,
@@ -374,10 +380,11 @@ export async function changeReservationVehicles(req, res) {
         end: reservation.end,
         areaName: reservation.areaName,
         purpose: reservation.purpose,
-        driverName: reservation.driverName,
-        driverEmail: reservation.driverEmail,
         passengers: reservation.passengers,
         notes: reservation.notes,
+        ...(driverIds.length
+          ? { driverIds }
+          : { driverName: reservation.driverName, driverEmail: reservation.driverEmail }),
       },
       { excludeReservationId: reservation.id, skipPastCheck: true }
     );
