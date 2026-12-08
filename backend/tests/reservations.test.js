@@ -356,10 +356,16 @@ describe("Feature 6 — Reservation Management", () => {
         start: "2026-11-02 08:00",
         end: "2026-11-02 12:00",
         driverIds: [sam.id, alex.id, sam.id],
+        driverEmail: "sam@eagles.oc.edu, alex@eagles.oc.edu",
       });
 
       expect(res.status).toBe(201);
       expect(res.body.drivers.map((driver) => driver.name)).toEqual(["Sam Driver", "Alex Smith"]);
+      expect(res.body.drivers.map((driver) => driver.email)).toEqual([
+        "sam@eagles.oc.edu",
+        "alex@eagles.oc.edu",
+      ]);
+      expect(res.body.driverEmail).toBe("sam@eagles.oc.edu, alex@eagles.oc.edu");
       expect(res.body.driverName).toBe("Sam Driver, Alex Smith");
 
       const expired = await createTestDriver({

@@ -23,6 +23,15 @@
       segments: [{ path: "seg-load-out", return: "seg-load-back" }],
     },
     {
+      nodes: ["node-browser", "node-google", "node-express", "node-mysql"],
+      segments: [
+        { path: "seg-auth-b-g" },
+        { path: "seg-auth-b-ex" },
+        { path: "seg-auth-ex-g", return: true },
+        { path: "seg-auth-ex-db" },
+      ],
+    },
+    {
       nodes: ["node-browser", "node-apache", "node-express", "node-mysql"],
       segments: [
         { path: "seg-api-b-ap" },
@@ -31,15 +40,6 @@
         { path: "seg-api-db-ex", return: true },
         { path: "seg-api-ex-ap", return: true },
         { path: "seg-api-ap-b", return: true },
-      ],
-    },
-    {
-      nodes: ["node-browser", "node-google", "node-express", "node-mysql"],
-      segments: [
-        { path: "seg-auth-b-g" },
-        { path: "seg-auth-b-ex" },
-        { path: "seg-auth-ex-g", return: true },
-        { path: "seg-auth-ex-db" },
       ],
     },
     {

@@ -71,7 +71,7 @@ Tie each line to a pain you heard in interviews or pilot use.</div>
                 </li>
                 <li>
                   <span class="feature-icon mdi mdi-car"></span>
-                  Vehicle catalog with availabilitystatus, mileage, and service logs
+                  Vehicle catalog with availability status, mileage, and service logs
                 </li>
                 <li>
                   <span class="feature-icon mdi mdi-card-account-details"></span>
@@ -332,8 +332,8 @@ Users is the new page on dev: system and area admins. Maintenance and requestors
             class="slide arch-slide slide--stepped"
             data-slide="8"
             data-steps="6"
-            data-arch-captions='["Full deployment map — press → to walk each live request path.","Step 1 — Load the app: Browser → Apache (HTTPS) → static Vue bundle returns.","Step 2 — API call: Browser → Apache → ProxyPass /vehicle-t4 → Express → MySQL, then JSON back.","Step 3 — Sign-in: Browser → Google ID token → Express verifies with Google → session row in MySQL.","Step 4 — Reservation email: Express → SMTP → staff inboxes on submit / approve / deny.","Step 5 — Assistant: Express → Vercel (HMAC /api/chat) → Groq; tool calls back to Express; user confirms POST /reservations."]'
-            data-step-notes='["CI: push to main runs tests, SSH-deploys dist + backend, systemctl restart vehicle-t4-backend.","Apache serves the built Vue app over HTTPS — no Node in the browser.","Express on :3024 behind ProxyPass; Sequelize uses MySQL on the same host.","Google OAuth restricted to @eagles.oc.edu; JWT session stored server-side.","Nodemailer SMTP notifies requestors and area admins on lifecycle events.","Assistant never books directly — draft in UI, create via Express POST /reservations."]'
+            data-arch-captions='["One trip, start to finish. Press → and stay on the same request.","Step 1 — Open the site. Browser → Apache (HTTPS) → the Vue app comes back. Nothing hits MySQL yet.","Step 2 — Sign in. Browser gets a Google ID token → Express checks it with Google → a session row is stored in MySQL.","Step 3 — Use that session. Browser → Apache → /vehicle-t4 → Express reads the session, then MySQL, and JSON comes back.","Step 4 — Change the reservation. Express → SMTP emails the requestor and admins on submit, approve, or deny.","Step 5 — Or ask the assistant. Express → Vercel (HMAC /api/chat) → Groq. The user confirms, then the same POST /reservations books the vehicle."]'
+            data-step-notes='["Walk this as one user: open the site, sign in, load data, then email or the assistant. Presenter: Lorenzo Santinelli.","Apache serves the built Vue app over HTTPS. The login screen does not call Express.","Google OAuth is limited to @eagles.oc.edu. This is the first MySQL write: the session row.","Every later screen uses this path. Express loads the session and user, then the rows for that screen.","Nodemailer sends from Express. The browser does not send the mail.","The assistant only drafts. Booking is still Express POST /reservations."]'
           >
             <header class="slide-header">
               <h2 class="slide-title">Deployment architecture</h2>
@@ -351,25 +351,25 @@ Users is the new page on dev: system and area admins. Maintenance and requestors
                   </defs>
                   <g id="arch-diagram">
                     <g class="arch-link-layer">
-                      <path id="seg-load-out" class="arch-seg" d="M 320 540 H 418 V 276 H 560" marker-end="url(#arch-arr)" />
-                      <path id="seg-load-back" class="arch-seg arch-seg--return" d="M 560 294 H 436 V 558 H 320" marker-end="url(#arch-arr)" />
-                      <path id="seg-api-b-ap" class="arch-seg" d="M 320 588 H 488 V 312 H 560" marker-end="url(#arch-arr)" />
+                      <path id="seg-load-out" class="arch-seg" d="M 320 496 H 440 V 252 H 560" marker-end="url(#arch-arr)" />
+                      <path id="seg-load-back" class="arch-seg arch-seg--return" d="M 560 280 H 468 V 516 H 320" marker-end="url(#arch-arr)" />
+                      <path id="seg-api-b-ap" class="arch-seg" d="M 320 496 H 440 V 252 H 560" marker-end="url(#arch-arr)" />
                       <path id="seg-api-ap-ex" class="arch-seg" d="M 820 336 V 440" marker-end="url(#arch-arr)" />
                       <path id="seg-api-ex-db" class="arch-seg" d="M 790 740 V 830" marker-end="url(#arch-arr)" />
                       <path id="seg-api-db-ex" class="arch-seg arch-seg--return" d="M 808 830 V 740" marker-end="url(#arch-arr)" />
                       <path id="seg-api-ex-ap" class="arch-seg arch-seg--return" d="M 830 740 V 336" marker-end="url(#arch-arr)" />
-                      <path id="seg-api-ap-b" class="arch-seg arch-seg--return" d="M 820 336 H 488 V 588 H 320" marker-end="url(#arch-arr)" />
+                      <path id="seg-api-ap-b" class="arch-seg arch-seg--return" d="M 560 280 H 468 V 516 H 320" marker-end="url(#arch-arr)" />
                       <path id="seg-auth-b-g" class="arch-seg" d="M 180 500 H 248 V 148 H 1380 V 225" marker-end="url(#arch-arr)" />
-                      <path id="seg-auth-b-ex" class="arch-seg" d="M 320 496 H 340 V 448 H 560" marker-end="url(#arch-arr)" />
+                      <path id="seg-auth-b-ex" class="arch-seg" d="M 320 546 H 560" marker-end="url(#arch-arr)" />
                       <path id="seg-auth-ex-g" class="arch-seg arch-seg--return" d="M 1080 486 H 1216 V 148 H 1380 V 225" marker-end="url(#arch-arr)" />
-                      <path id="seg-auth-ex-db" class="arch-seg" d="M 870 740 V 830" marker-end="url(#arch-arr)" />
-                      <path id="seg-mail-ex-smtp" class="arch-seg" d="M 1080 468 H 1148 V 395 H 1380" marker-end="url(#arch-arr)" />
+                      <path id="seg-auth-ex-db" class="arch-seg" d="M 790 740 V 830" marker-end="url(#arch-arr)" />
+                      <path id="seg-mail-ex-smtp" class="arch-seg" d="M 1020 440 V 395 H 1380" marker-end="url(#arch-arr)" />
                       <path id="seg-asst-ex-ver" class="arch-seg" d="M 1080 565 H 1380" marker-end="url(#arch-arr)" />
                       <path id="seg-asst-ver-groq" class="arch-seg" d="M 1485 610 V 735" marker-end="url(#arch-arr)" />
                       <path id="seg-asst-groq-ver" class="arch-seg arch-seg--return" d="M 1503 735 V 610" marker-end="url(#arch-arr)" />
                       <path id="seg-asst-ver-ex" class="arch-seg arch-seg--return" d="M 1380 583 H 1080" marker-end="url(#arch-arr)" />
-                      <path id="seg-asst-ex-b" class="arch-seg arch-seg--return" d="M 560 630 H 404 V 556 H 320" marker-end="url(#arch-arr)" />
-                      <path id="seg-asst-b-ex" class="arch-seg" d="M 320 556 H 404 V 612 H 560" marker-end="url(#arch-arr)" />
+                      <path id="seg-asst-ex-b" class="arch-seg arch-seg--return" d="M 560 572 H 320" marker-end="url(#arch-arr)" />
+                      <path id="seg-asst-b-ex" class="arch-seg" d="M 320 546 H 560" marker-end="url(#arch-arr)" />
                     </g>
                     <rect id="node-ec2" class="arch-zone" x="520" y="165" width="600" height="585" rx="12" />
                     <text class="arch-zone-label" x="820" y="198" text-anchor="middle">EC2 · Ubuntu</text>
@@ -401,7 +401,7 @@ Users is the new page on dev: system and area admins. Maintenance and requestors
                       <rect x="1380" y="350" width="310" height="90" rx="10" />
                       <text class="arch-title" x="1535" y="395" text-anchor="middle">SMTP</text>
                     </g>
-                    <g id="node-vercel" class="arch-node arch-node--accent">
+                    <g id="node-vercel" class="arch-node">
                       <rect x="1380" y="520" width="310" height="90" rx="10" />
                       <text class="arch-title" x="1535" y="565" text-anchor="middle">Vercel assistant</text>
                     </g>
@@ -411,8 +411,8 @@ Users is the new page on dev: system and area admins. Maintenance and requestors
                     </g>
                     <g class="arch-labels">
                       <g class="arch-pill">
-                        <rect x="332" y="522" width="96" height="36" rx="8" fill="#fff" stroke="#e7e0e1" />
-                        <text class="arch-tag" x="380" y="540" text-anchor="middle">HTTPS</text>
+                        <rect x="332" y="541" width="96" height="36" rx="8" fill="#fff" stroke="#e7e0e1" />
+                        <text class="arch-tag" x="380" y="559" text-anchor="middle">HTTPS</text>
                       </g>
                       <g class="arch-pill">
                         <rect x="756" y="366" width="248" height="36" rx="8" fill="#fff" stroke="#e7e0e1" />
@@ -551,7 +551,7 @@ Let the truck finish the path, then switch to the running app and walk the same 
             <div class="slide-body">
               <ul class="bullets lessons-list">
                 <li>More planning before starting features and database</li>
-                <li>Always a structured database to test on our own</li>
+                <li>Always having a structured database to test on our own</li>
                 <li>Making sure everyone participates in testing and development each sprint</li>
                 <li>Split up testing of features so everyone is more involved in each feature</li>
                 <li>Planning for devops stuff to take a long time</li>
