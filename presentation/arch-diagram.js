@@ -24,6 +24,9 @@
     },
     {
       nodes: ["node-browser", "node-google", "node-express", "node-mysql"],
+      // Sign-in paths hit the duration cap, so the dot outruns steps 1, 3, and 4.
+      // Stretch this step's travel by 30%.
+      durationScale: 1.3,
       segments: [
         { path: "seg-auth-b-g" },
         { path: "seg-auth-b-ex" },
@@ -96,9 +99,10 @@
     }
   }
 
-  async function animateSegments(segments, token) {
+  async function animateSegments(segments, token, durationScale) {
     const dot = svg.getElementById("arch-packet");
     if (!dot || reducedMotion) return;
+    const pace = durationScale > 0 ? durationScale : 1;
 
     for (const seg of segments) {
       if (token !== animToken) return;
@@ -110,7 +114,7 @@
       const length = pathEl.getTotalLength();
       const PACKET_DURATION_SCALE = 1 / 0.7;
       const duration =
-        Math.max(520, Math.min(1200, length * 2.2)) * PACKET_DURATION_SCALE;
+        Math.max(520, Math.min(1200, length * 2.2)) * PACKET_DURATION_SCALE * pace;
       dot.style.opacity = "1";
 
       await new Promise((resolve) => {
@@ -155,7 +159,7 @@
       if (seg.return) pathEl.classList.add("is-return");
     });
 
-    animateSegments(spec.segments, token);
+    animateSegments(spec.segments, token, spec.durationScale);
   }
 
   window.addEventListener("deck-step", (e) => {
