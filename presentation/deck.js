@@ -125,11 +125,24 @@
   }
 
   function next() {
+    if (window.__deckTransition12?.isActive?.()) {
+      window.__deckTransition12.skip();
+      return;
+    }
     if (isStepped(index) && stepIndex < stepCount(index) - 1) {
       stepIndex += 1;
       applyStep(slides[index], stepIndex);
       setHash(index, stepIndex);
       syncPresenter();
+      return;
+    }
+    if (index === 0 && stage) {
+      const slideFrom = slides[0];
+      const slideTo = slides[1];
+      stepIndex = 0;
+      window.__deckTransition12?.run(stage, slideFrom, slideTo, () => {
+        show(1, { keepStep: true });
+      });
       return;
     }
     stepIndex = 0;
@@ -213,6 +226,13 @@
 
   function onKey(e) {
     if (isPresenterView) return;
+    if (window.__deckTransition12?.isActive?.()) {
+      if ([" ", "ArrowRight", "ArrowDown", "PageDown", "Enter"].includes(e.key)) {
+        e.preventDefault();
+        window.__deckTransition12.skip();
+      }
+      return;
+    }
     const t = e.target;
     if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA")) return;
 
@@ -271,6 +291,7 @@
       show(p.slideIdx, { step: p.step, keepStep: true });
     });
     stage?.addEventListener("click", (e) => {
+      if (window.__deckTransition12?.isActive?.()) return;
       const rect = stage.getBoundingClientRect();
       const x = e.clientX - rect.left;
       if (x > rect.width / 2) next();

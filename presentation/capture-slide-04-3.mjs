@@ -1,5 +1,5 @@
 /**
- * Recapture slide-04-3 only: 423b63d framing + Marcus Reed / Silverado / 2027-01-30.
+ * Recapture slide-04-3 only: match 423b63d framing (list flush under app bar).
  */
 import { execSync } from "node:child_process";
 import { chromium } from "playwright";
@@ -44,11 +44,28 @@ function ringFromClip(clip, box, pad = 4) {
 async function boxFor(page, selector) {
   const loc = page.locator(selector).first();
   if ((await loc.count()) === 0) return null;
-  await loc.scrollIntoViewIfNeeded().catch(() => {});
   return loc.boundingBox();
 }
 
-async function seedPendingReservation() {
+async function alignListUnderAppBar(page) {
+  await page.evaluate(() => {
+    const main =
+      document.querySelector(".v-main") ||
+      document.querySelector(".v-main__wrap") ||
+      document.documentElement;
+    const bar = document.querySelector(".menu-bar, .v-app-bar");
+    const listCard = document.querySelector(".reservation-list-card");
+    if (!main || !listCard) return;
+    const barBottom = bar?.getBoundingClientRect().bottom ?? 64;
+    const listTop = listCard.getBoundingClientRect().top;
+    const delta = listTop - barBottom;
+    if (main === document.documentElement) window.scrollBy(0, delta);
+    else main.scrollTop += delta;
+  });
+  await page.waitForTimeout(250);
+}
+
+async function ensureDeckPendingTrip() {
   execSync("npm run seed", { cwd: backendRoot, stdio: "inherit" });
   const priorCwd = process.cwd();
   process.chdir(backendRoot);
@@ -62,23 +79,10 @@ async function seedPendingReservation() {
     process.env[key] = val;
   }
   const { default: db } = await import(pathToFileURL(path.join(backendRoot, "app/models/index.js")).href);
-  const { Op } = db.Sequelize;
   const { vehicleDisplayName } = await import(
     pathToFileURL(path.join(backendRoot, "app/services/reservationQueries.js")).href
   );
   await db.sequelize.authenticate();
-
-  const stale = await db.reservation.findAll({
-    where: {
-      [Op.or]: [{ id: { [Op.gte]: 36 } }, { purpose: { [Op.like]: "Presentation deck%" } }],
-    },
-    attributes: ["id"],
-  });
-  const staleIds = stale.map((r) => r.id);
-  if (staleIds.length) {
-    await db.reservationVehicle.destroy({ where: { reservationId: staleIds } });
-    await db.reservation.destroy({ where: { id: staleIds } });
-  }
 
   const sarah = await db.user.findOne({ where: { email: REQUESTOR } });
   const vehicle = await db.vehicle.findOne({
@@ -88,7 +92,7 @@ async function seedPendingReservation() {
 
   const tripStart = new Date(2027, 0, 30, 9, 0, 0);
   const tripEnd = new Date(2027, 0, 30, 17, 0, 0);
-  const pending = await db.reservation.create({
+  const attrs = {
     requestorId: sarah.id,
     status: "pending",
     vehicleId: vehicle.id,
@@ -101,19 +105,75 @@ async function seedPendingReservation() {
     driverName: "Marcus Reed",
     driverEmail: "marcus.reed@eagles.oc.edu",
     passengers: 4,
+  };
+
+  const fillerDestinations = [
+    "Paycom Center",
+    "Science Museum Oklahoma",
+    "Gaylord University Center",
+    "Cox Convention Center",
+    "Chickasaw Bricktown Ballpark",
+    "Will Rogers World Airport",
+    "BOK Center",
+    "Oklahoma City Zoo",
+  ];
+  const crv = await db.vehicle.findOne({ where: { model: "CR-V", make: "Honda", year: 2022 } });
+  const transit = await db.vehicle.findOne({ where: { model: "Transit", make: "Ford", year: 2023 } });
+  let fillerIdx = 0;
+  for (const dest of fillerDestinations) {
+    const exists = await db.reservation.findOne({
+      where: { requestorId: sarah.id, status: "pending", destinationName: dest },
+    });
+    if (exists) continue;
+    const v = fillerIdx % 2 === 0 ? crv : transit;
+    fillerIdx += 1;
+    if (!v) continue;
+    const start = new Date(2027, 1, 5 + fillerIdx, 9, 0, 0);
+    const end = new Date(2027, 1, 5 + fillerIdx, 17, 0, 0);
+    const row = await db.reservation.create({
+      requestorId: sarah.id,
+      status: "pending",
+      vehicleId: v.id,
+      vehicleName: vehicleDisplayName(v),
+      destinationName: dest,
+      start,
+      end,
+      areaName: "Athletics",
+      purpose: `Athletics travel — ${dest}`,
+      driverName: "Marcus Reed",
+      driverEmail: "marcus.reed@eagles.oc.edu",
+      passengers: 2,
+    });
+    await db.reservationVehicle.create({
+      reservationId: row.id,
+      vehicleId: v.id,
+      vehicleName: vehicleDisplayName(v),
+    });
+  }
+
+  let pending = await db.reservation.findOne({
+    where: { requestorId: sarah.id, purpose: PURPOSE, status: "pending" },
   });
+  if (pending) {
+    await pending.update(attrs);
+    await db.reservationVehicle.destroy({ where: { reservationId: pending.id } });
+  } else {
+    pending = await db.reservation.create(attrs);
+  }
   await db.reservationVehicle.create({
     reservationId: pending.id,
     vehicleId: vehicle.id,
     vehicleName: vehicleDisplayName(vehicle),
   });
+
   await db.sequelize.close();
   process.chdir(priorCwd);
-  console.log(`Pending deck reservation #${pending.id} seeded.`);
+  console.log(`Deck pending reservation #${pending.id} ready (${PURPOSE}).`);
   return pending.id;
 }
 
 async function saveClip03(page, ringHints) {
+  await alignListUnderAppBar(page);
   const filename = "slide-04-3.png";
   const ringSelector = '.reservations-view .v-col:nth-child(2) .v-chip:has-text("Pending")';
   const regionSelectors = [
@@ -128,18 +188,21 @@ async function saveClip03(page, ringHints) {
     regionBoxes.push(await boxFor(page, sel));
   }
   const bar = await boxFor(page, ".menu-bar");
-  let union = mergeBoxes([bar, ...regionBoxes]);
-  if (!union) throw new Error("No clip region for slide-04-3");
-  if (union.height > maxH) union = { ...union, height: maxH };
-  if (union.width / union.height < minAspect) {
-    const targetH = union.width / minAspect;
-    union = { ...union, height: Math.min(maxH, Math.max(union.height, targetH)) };
+  const listBox = regionBoxes[0];
+  const detailBox = regionBoxes[1];
+  if (!bar || !listBox || !detailBox) throw new Error("No clip region for slide-04-3");
+  const bottom = Math.max(listBox.y + listBox.height, detailBox.y + detailBox.height);
+  let height = bottom - bar.y;
+  if (height > maxH) height = maxH;
+  const width = VIEWPORT.width;
+  if (width / height < minAspect) {
+    height = Math.min(maxH, width / minAspect);
   }
   const clip = {
-    x: Math.max(0, union.x - pad),
-    y: Math.max(0, union.y - pad),
-    width: Math.min(VIEWPORT.width, union.width + pad * 2),
-    height: Math.min(VIEWPORT.height, union.height + pad * 2),
+    x: Math.max(0, -pad),
+    y: Math.max(0, bar.y - pad),
+    width: Math.min(VIEWPORT.width, width + pad * 2),
+    height: Math.min(VIEWPORT.height, height + pad * 2),
   };
   const ringBox = await boxFor(page, ringSelector);
   const ring = ringFromClip(clip, ringBox);
@@ -151,13 +214,14 @@ async function saveClip03(page, ringHints) {
     .toBuffer();
   const outPath = path.join(screensDir, filename);
   fs.writeFileSync(outPath, optimized.length < buffer.length ? optimized : buffer);
+  const count = await page.locator(".reservation-list-card .v-list-item").count();
   console.log(
-    `Wrote ${filename} (${Math.round(fs.statSync(outPath).size / 1024)} KB, ${Math.round(clip.width)}x${Math.round(clip.height)} clip)`,
+    `Wrote ${filename} (${Math.round(fs.statSync(outPath).size / 1024)} KB, ${Math.round(clip.width)}x${Math.round(clip.height)} clip, ${count} list items)`,
   );
   if (ring) console.log("Measured ring:", ring);
 }
 
-const pendingId = await seedPendingReservation();
+const pendingId = await ensureDeckPendingTrip();
 const ringHints = JSON.parse(
   fs.readFileSync(path.join(__dirname, "ring-hints.json"), "utf8"),
 );
@@ -180,7 +244,7 @@ await page.addStyleTag({
 await page.waitForTimeout(400);
 
 await page.locator(".v-chip-group .v-chip").filter({ hasText: "Pending" }).click();
-await page.waitForTimeout(400);
+await page.waitForTimeout(500);
 const item = page
   .locator(".v-list-item")
   .filter({ hasText: "University of Central Oklahoma" })
@@ -189,8 +253,12 @@ const item = page
 if ((await item.count()) === 0) {
   throw new Error(`Pending UCO 2027-01-30 not found (expected #${pendingId})`);
 }
-await item.click();
+await item.click({ force: true });
 await page.waitForTimeout(400);
+await item.evaluate((el) => {
+  const list = el.closest(".v-list");
+  if (list) list.scrollTop = Math.max(0, el.offsetTop - 4);
+});
 
 await saveClip03(page, ringHints);
 await browser.close();
