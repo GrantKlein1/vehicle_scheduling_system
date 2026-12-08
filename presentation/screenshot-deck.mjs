@@ -8,7 +8,7 @@ const indexPath = path.join(__dirname, "index.html");
 const previewDir = path.join(__dirname, "preview");
 const fileUrl = `file://${indexPath}`;
 
-const TOTAL = 11;
+const TOTAL = 12;
 
 if (!fs.existsSync(previewDir)) {
   fs.mkdirSync(previewDir, { recursive: true });
@@ -29,10 +29,48 @@ await page.setViewportSize({ width: 1920, height: 1080 });
 
 for (let i = 1; i <= TOTAL; i += 1) {
   await page.goto(`${fileUrl}#${i}`, { waitUntil: "load" });
-  await page.waitForTimeout(150);
+  await page.waitForTimeout(200);
   const out = path.join(previewDir, `slide-${String(i).padStart(2, "0")}.png`);
   await page.locator("#stage").screenshot({ path: out });
 }
+
+const fontSizes = await page.evaluate(() => {
+  const px = (el) => (el ? Math.round(parseFloat(getComputedStyle(el).fontSize)) : null);
+  const scale = (() => {
+    const wrap = document.getElementById("stage-wrap");
+    if (!wrap) return 1;
+    const t = getComputedStyle(wrap).transform;
+    if (!t || t === "none") return 1;
+    const m = t.match(/matrix\(([^)]+)\)/);
+    if (!m) return 1;
+    return parseFloat(m[1].split(",")[0]) || 1;
+  })();
+  const pickSlide = (n) => {
+    document.querySelectorAll(".slide").forEach((s, i) => {
+      s.classList.toggle("is-active", i === n - 1);
+    });
+  };
+  pickSlide(2);
+  const title = px(document.querySelector(".slide.is-active .slide-title"));
+  const body = px(document.querySelector(".slide.is-active .lines-3 p"));
+  pickSlide(4);
+  const mockItem = px(document.querySelector(".slide.is-active .mock-list-item"));
+  const mockCaption = px(document.querySelector(".slide.is-active .flow-caption"));
+  pickSlide(7);
+  const diagLabel = px(document.querySelector(".slide.is-active .ht"));
+  pickSlide(9);
+  const bullet = px(document.querySelector(".slide.is-active .bullets li"));
+  pickSlide(1);
+  return {
+    stageWrapScale: scale,
+    slide2TitlePx: title,
+    slide2BodyPx: body,
+    slide4MockTextPx: mockItem,
+    slide4CaptionPx: mockCaption,
+    slide7DiagramTitlePx: diagLabel,
+    slide9BulletPx: bullet,
+  };
+});
 
 await page.goto(`${fileUrl}#1`);
 await page.keyboard.press("ArrowRight");
@@ -53,3 +91,5 @@ if (activeAfter !== 2) {
   process.exit(1);
 }
 console.log(`Captured ${TOTAL} slides in ${previewDir}`);
+console.log("Measured font sizes (computed on #stage at 1920×1080):");
+console.log(JSON.stringify(fontSizes, null, 2));

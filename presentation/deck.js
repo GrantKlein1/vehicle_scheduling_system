@@ -29,6 +29,16 @@
     }
   }
 
+  function refreshFooters() {
+    const total = slides.length;
+    slides.forEach((el, j) => {
+      const foot = el.querySelector(".slide-footer");
+      if (foot) {
+        foot.textContent = `${j + 1} / ${total}`;
+      }
+    });
+  }
+
   function show(i) {
     index = Math.max(0, Math.min(slides.length - 1, i));
     slides.forEach((el, j) => {
@@ -140,6 +150,7 @@
 
   function initMainDeck() {
     document.body.classList.remove("presenter-mode");
+    refreshFooters();
     index = parseHash();
     show(index);
     scaleStage();
