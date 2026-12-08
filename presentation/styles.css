@@ -315,7 +315,14 @@ body.presenter-mode {
   pointer-events: auto;
 }
 
-.step-shot img {
+.step-shot-frame {
+  position: relative;
+  display: inline-block;
+  line-height: 0;
+  max-width: 100%;
+}
+
+.step-shot-frame img {
   display: block;
   width: 100%;
   max-width: 1300px;
@@ -452,11 +459,16 @@ body.presenter-mode {
   min-height: 0;
 }
 
-.hierarchy-wrap svg,
-.arch-body svg {
+.hierarchy-wrap svg {
   width: 100%;
   height: 100%;
   max-height: 780px;
+}
+
+.arch-body svg {
+  width: 100%;
+  height: 100%;
+  max-height: 720px;
 }
 
 .demo-cols {
@@ -698,19 +710,26 @@ body.presenter-mode .presenter-panel {
   stroke: #801328;
 }
 
-.arch-svg .arch-node text {
-  font: 700 22px Inter, sans-serif;
+.arch-svg .arch-title {
+  font: 700 30px Inter, sans-serif;
   fill: #1c1b1f;
 }
 
 .arch-svg .arch-sub {
-  font: 400 18px Inter, sans-serif;
+  font: 400 22px Inter, sans-serif;
   fill: #775656;
 }
 
 .arch-svg .arch-tag {
-  font: 400 16px Inter, sans-serif;
+  font: 400 22px Inter, sans-serif;
   fill: #775656;
+  dominant-baseline: central;
+}
+
+.arch-svg .arch-title,
+.arch-svg .arch-sub,
+.arch-svg .arch-zone-label {
+  dominant-baseline: central;
 }
 
 .arch-svg .arch-seg {

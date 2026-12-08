@@ -86,6 +86,103 @@ for (let slideNum = 1; slideNum <= 12; slideNum += 1) {
   await page.locator("#stage").screenshot({ path: out });
 }
 
+await gotoSlideStep(8, 0);
+
+const slide8Overlap = await page.evaluate(() => {
+  const svg = document.getElementById("arch-routing-svg");
+  if (!svg) return { ok: false, error: "missing svg" };
+
+  function expand(bbox, pad = 1) {
+    return {
+      x: bbox.x - pad,
+      y: bbox.y - pad,
+      width: bbox.width + pad * 2,
+      height: bbox.height + pad * 2,
+    };
+  }
+
+  function intersects(a, b) {
+    return !(
+      a.x + a.width <= b.x ||
+      b.x + b.width <= a.x ||
+      a.y + a.height <= b.y ||
+      b.y + b.height <= a.y
+    );
+  }
+
+  function contains(outer, inner) {
+    return (
+      inner.x >= outer.x - 0.5 &&
+      inner.y >= outer.y - 0.5 &&
+      inner.x + inner.width <= outer.x + outer.width + 0.5 &&
+      inner.y + inner.height <= outer.y + outer.height + 0.5
+    );
+  }
+
+  const texts = [...svg.querySelectorAll("text")];
+  const textBoxes = texts.map((el) => {
+    const b = el.getBBox();
+    return { el, label: (el.textContent || "").trim(), box: expand(b) };
+  });
+
+  const nodeRects = [...svg.querySelectorAll("g.arch-node > rect")].map((rect) => ({
+    id: rect.parentElement?.id || "",
+    box: expand(rect.getBBox(), 2),
+  }));
+  const zoneRect = svg.querySelector("rect.arch-zone");
+
+  function hostForText(el) {
+    const inNode = el.closest("g.arch-node");
+    if (inNode) {
+      const rect = inNode.querySelector(":scope > rect");
+      if (rect) return { kind: "node", id: inNode.id, box: expand(rect.getBBox(), 2) };
+    }
+    const inPill = el.closest("g.arch-pill");
+    if (inPill) {
+      const rect = inPill.querySelector(":scope > rect");
+      if (rect) return { kind: "pill", box: expand(rect.getBBox(), 1) };
+    }
+    if (el.classList.contains("arch-zone-label") && zoneRect) {
+      return { kind: "zone", box: expand(zoneRect.getBBox(), 2) };
+    }
+    return null;
+  }
+
+  const issues = [];
+
+  for (let i = 0; i < textBoxes.length; i += 1) {
+    for (let j = i + 1; j < textBoxes.length; j += 1) {
+      if (intersects(textBoxes[i].box, textBoxes[j].box)) {
+        issues.push({
+          type: "text-text",
+          a: textBoxes[i].label,
+          b: textBoxes[j].label,
+        });
+      }
+    }
+  }
+
+  for (const { el, label, box } of textBoxes) {
+    const host = hostForText(el);
+    if (!host || !contains(host.box, box)) {
+      issues.push({ type: "text-outside-host", label, host: host?.kind || "none" });
+    }
+    for (const node of nodeRects) {
+      if (host?.kind === "node" && node.id === host.id) continue;
+      if (intersects(box, node.box)) {
+        issues.push({ type: "text-foreign-node", label, node: node.id });
+        break;
+      }
+    }
+  }
+
+  return {
+    ok: issues.length === 0,
+    textCount: textBoxes.length,
+    issues,
+  };
+});
+
 const slide7Fit = await page.evaluate(async () => {
   document.querySelectorAll(".slide").forEach((s, i) => {
     s.classList.toggle("is-active", i === 6);
@@ -151,6 +248,13 @@ if (errors.length) {
   process.exit(1);
 }
 if (!navOk) {
+  process.exit(1);
+}
+
+console.log("Slide 8 SVG overlap check:");
+console.log(JSON.stringify(slide8Overlap, null, 2));
+if (!slide8Overlap.ok) {
+  console.error("Slide 8 overlap issues:", slide8Overlap.issues);
   process.exit(1);
 }
 
