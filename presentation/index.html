@@ -262,7 +262,7 @@ Demo Request service or close a service request if time allows.</div>
             <div class="slide-body hierarchy-wrap">
               <div class="nav-tree" id="nav-tree" role="img" aria-label="Navigation tree">
                 <div class="nav-tree__spine">
-                  <div class="nav-node nav-node--accent" data-node>
+                  <div class="nav-node" data-node>
                     <span class="nav-node__title">Login</span>
                     <span class="nav-node__route">/login</span>
                   </div>
@@ -291,11 +291,15 @@ Demo Request service or close a service request if time allows.</div>
                     <span class="nav-node__title">Areas</span>
                     <span class="nav-node__route">/area</span>
                   </div>
-                  <div class="nav-node nav-node--accent" data-node>
+                  <div class="nav-node" data-node>
+                    <span class="nav-node__title">Users</span>
+                    <span class="nav-node__route">/users</span>
+                  </div>
+                  <div class="nav-node" data-node>
                     <span class="nav-node__title">Reservations</span>
                     <span class="nav-node__route">/reservations</span>
                   </div>
-                  <div class="nav-node nav-node--accent nav-node--stack" data-node>
+                  <div class="nav-node nav-node--stack" data-node>
                     <span class="nav-node__title">Management</span>
                     <span class="nav-node__route">/management</span>
                     <ul class="nav-sub">
@@ -310,16 +314,17 @@ Demo Request service or close a service request if time allows.</div>
                   <ul class="nav-notes-list">
                     <li>Requestor → Reservations home</li>
                     <li>Admin / Maintenance → Management</li>
-                    <li>Area tabs scoped to one area</li>
+                    <li>Area admin cannot edit other area admins</li>
                     <li>/admin redirects to Management</li>
-                    <li>Assistant: app bar robot drawer</li>
+                    <li>AI assistant is a sidebar not a screen</li>
                   </ul>
                 </div>
               </div>
             </div>
             <div class="slide-note">Presenter: Evan Krizer
 Emphasize MenuBar hides items per role.
-Requestor lands on Reservation; admins land on Management.</div>
+Requestor lands on Reservation; admins land on Management.
+Users is the new page on dev: system and area admins. Maintenance and requestors are sent home.</div>
             <div class="slide-footer">7 / 12</div>
           </section>
 
@@ -358,7 +363,7 @@ Requestor lands on Reservation; admins land on Management.</div>
                       <path id="seg-auth-b-ex" class="arch-seg" d="M 320 496 H 340 V 448 H 560" marker-end="url(#arch-arr)" />
                       <path id="seg-auth-ex-g" class="arch-seg arch-seg--return" d="M 1080 486 H 1216 V 148 H 1380 V 225" marker-end="url(#arch-arr)" />
                       <path id="seg-auth-ex-db" class="arch-seg" d="M 870 740 V 830" marker-end="url(#arch-arr)" />
-                      <path id="seg-mail-ex-smtp" class="arch-seg" d="M 1080 395 H 1380" marker-end="url(#arch-arr)" />
+                      <path id="seg-mail-ex-smtp" class="arch-seg" d="M 1080 468 H 1148 V 395 H 1380" marker-end="url(#arch-arr)" />
                       <path id="seg-asst-ex-ver" class="arch-seg" d="M 1080 565 H 1380" marker-end="url(#arch-arr)" />
                       <path id="seg-asst-ver-groq" class="arch-seg" d="M 1485 610 V 735" marker-end="url(#arch-arr)" />
                       <path id="seg-asst-groq-ver" class="arch-seg arch-seg--return" d="M 1503 735 V 610" marker-end="url(#arch-arr)" />
@@ -430,8 +435,8 @@ Requestor lands on Reservation; admins land on Management.</div>
                         <text class="arch-tag" x="1192" y="562" text-anchor="middle">HMAC /api/chat</text>
                       </g>
                       <g class="arch-pill">
-                        <rect x="1700" y="708" width="136" height="36" rx="8" fill="#fff" stroke="#e7e0e1" />
-                        <text class="arch-tag" x="1768" y="726" text-anchor="middle">tool calls</text>
+                        <rect x="1403" y="794" width="264" height="36" rx="8" fill="#fff" stroke="#e7e0e1" />
+                        <text class="arch-tag" x="1535" y="812" text-anchor="middle">openai/gpt-oss-120b</text>
                       </g>
                     </g>
                   </g>
@@ -461,7 +466,85 @@ Maintenance cannot open Reservation per router guard.</div>
             <div class="slide-footer">9 / 12</div>
           </section>
 
-          <section class="slide" data-slide="10">
+          <section class="slide demo-slide" data-slide="10">
+            <header class="slide-header">
+              <h2 class="slide-title">Demo</h2>
+              <p class="slide-subtitle">Live walkthrough — the reservation path</p>
+            </header>
+            <div class="slide-body demo-body">
+              <div class="demo-route">
+                <div class="demo-truck" aria-hidden="true">
+                  <svg class="demo-truck__svg" viewBox="0 0 168 70" width="300" height="125" focusable="false">
+                    <defs>
+                      <mask id="demo-arches">
+                        <rect x="0" y="0" width="168" height="70" fill="#fff" />
+                        <circle cx="44" cy="55" r="12" fill="#000" />
+                        <circle cx="132" cy="55" r="12" fill="#000" />
+                      </mask>
+                    </defs>
+                    <g>
+                      <circle cx="44" cy="55" r="9.5" fill="#3d3d3d" />
+                      <circle cx="44" cy="55" r="4.6" fill="#9aa0a6" />
+                      <circle cx="132" cy="55" r="9.5" fill="#3d3d3d" />
+                      <circle cx="132" cy="55" r="4.6" fill="#9aa0a6" />
+                      <g mask="url(#demo-arches)">
+                        <path
+                          fill="#801328"
+                          d="M6 55 L6 33 Q6 31.5 7.5 31.5 L62 31.5 L62 15 Q62 12.5 64.5 12.5 L97 12.5 Q99 12.5 100.2 14.2 L109.5 29 L154 31 Q160 31.3 160 36 L160 52 Q160 55 157 55 Z"
+                        />
+                        <path fill="#6a1021" d="M6 49 L160 49 L160 55 L6 55 Z" opacity="0.55" />
+                        <path fill="#6a1021" d="M9 31.5 L60 31.5 L60 35 L9 35 Z" opacity="0.45" />
+                        <line x1="14" y1="32" x2="14" y2="49" stroke="#5a0e1c" stroke-width="0.9" />
+                        <line x1="62" y1="31.5" x2="62" y2="49" stroke="#5a0e1c" stroke-width="0.9" />
+                      </g>
+                      <rect x="66" y="16.5" width="8" height="11" rx="1.2" fill="#b8c8d8" />
+                      <path fill="#c8d8e8" d="M77 16.5 L95.5 16.5 L95.5 27.5 L77 27.5 Z" />
+                      <path fill="#c8d8e8" d="M98.2 16.5 L101 16.8 L107.6 27.5 L98.2 27.5 Z" />
+                      <path d="M76 16 L76 49" stroke="#5a0e1c" stroke-width="0.8" opacity="0.8" />
+                      <path d="M97 28.5 L97 49" stroke="#5a0e1c" stroke-width="0.8" opacity="0.8" />
+                      <rect x="79" y="32" width="5.5" height="1.6" rx="0.8" fill="#5a0e1c" />
+                      <path fill="#6a1021" d="M100 29.5 L103.5 29.5 L103.5 32.5 L100.8 32.5 Z" />
+                      <path d="M110 33.5 L156 35" stroke="#6a1021" stroke-width="0.8" opacity="0.7" />
+                      <rect x="154.5" y="36.5" width="5" height="4.5" rx="1" fill="#ebe3e5" />
+                      <rect x="159.2" y="37" width="1.2" height="9" fill="#430a16" />
+                      <rect x="156" y="46" width="5" height="4" rx="1" fill="#6a1021" />
+                      <rect x="6.3" y="36" width="2.4" height="6" rx="0.7" fill="#ffdad9" opacity="0.85" />
+                    </g>
+                  </svg>
+                </div>
+                <div class="demo-road" aria-hidden="true">
+                  <div class="demo-road__fill"></div>
+                </div>
+                <ol class="demo-stops">
+                  <li class="demo-stop" style="--d: 0.15s">
+                    <span class="demo-stop__dot">1</span>
+                    <span class="demo-stop__label">Sign in</span>
+                    <span class="demo-stop__hint">OC Google account</span>
+                  </li>
+                  <li class="demo-stop" style="--d: 2.4s">
+                    <span class="demo-stop__dot">2</span>
+                    <span class="demo-stop__label">Request</span>
+                    <span class="demo-stop__hint">Add a reservation</span>
+                  </li>
+                  <li class="demo-stop" style="--d: 4.8s">
+                    <span class="demo-stop__dot">3</span>
+                    <span class="demo-stop__label">Approve</span>
+                    <span class="demo-stop__hint">Pending queue</span>
+                  </li>
+                  <li class="demo-stop" style="--d: 6.7s">
+                    <span class="demo-stop__dot">4</span>
+                    <span class="demo-stop__label">After the trip</span>
+                    <span class="demo-stop__hint">Status and maintenance</span>
+                  </li>
+                </ol>
+              </div>
+            </div>
+            <div class="slide-note">Presenter: Grant Klein
+Let the truck finish the path, then switch to the running app and walk the same four steps.</div>
+            <div class="slide-footer">10 / 12</div>
+          </section>
+
+          <section class="slide" data-slide="11">
             <header class="slide-header">
               <h2 class="slide-title">Lessons learned</h2>
             </header>
@@ -476,10 +559,10 @@ Maintenance cannot open Reservation per router guard.</div>
             </div>
             <div class="slide-note">Presenter: Jaxen Roden
 Bullet copy on this slide is placeholder text only — replace before the live presentation.</div>
-            <div class="slide-footer">10 / 12</div>
+            <div class="slide-footer">11 / 12</div>
           </section>
 
-          <section class="slide questions-slide" data-slide="11">
+          <section class="slide questions-slide" data-slide="12">
             <header class="slide-header">
               <h2 class="slide-title">Thank you</h2>
             </header>
@@ -489,53 +572,12 @@ Bullet copy on this slide is placeholder text only — replace before the live p
             <div class="slide-note">Presenter: Evan Krizer
 Invite questions about roles, emails, or maintenance workflow.
 Thank Prof. North and the pilot users.</div>
-            <div class="slide-footer">11 / 12</div>
-          </section>
-
-          <section class="slide" data-slide="12">
-            <header class="slide-header">
-              <h2 class="slide-title">Live demo plan (~20 min)</h2>
-            </header>
-            <div class="slide-body demo-cols">
-              <div>
-                <p class="demo-role"><span class="mdi mdi-account"></span> Requestor</p>
-                <ol class="bullets bullets--tight">
-                  <li>Sign in with OC Google on /login</li>
-                  <li>Add Reservation → Submit Request</li>
-                  <li>Optional: Request service after approval</li>
-                </ol>
-                <p class="demo-role" style="margin-top: 28px">
-                  <span class="mdi mdi-wrench"></span> Maintenance
-                </p>
-                <ol class="bullets bullets--tight">
-                  <li>Management → Maintenance tab</li>
-                  <li>Update status or close service request</li>
-                </ol>
-              </div>
-              <div>
-                <p class="demo-role"><span class="mdi mdi-shield-account"></span> Area / System Admin</p>
-                <ol class="bullets bullets--tight">
-                  <li>Pending Approvals → Approve</li>
-                  <li>Weekly Calendar for the trip window</li>
-                </ol>
-                <p class="demo-role" style="margin-top: 28px">
-                  <span class="mdi mdi-robot-outline"></span> Any signed-in role
-                </p>
-                <ol class="bullets bullets--tight">
-                  <li>Open assistant drawer from app bar</li>
-                  <li>Confirm draft → API creates reservation</li>
-                </ol>
-              </div>
-            </div>
-            <div class="slide-note">Presenter: Grant Klein
-Assign speakers before you start the clock.
-Keep this slide visible while handing off accounts.</div>
             <div class="slide-footer">12 / 12</div>
           </section>
         </div>
       </div>
     </div>
-    <p class="hint-keys">← → Space step slides · F fullscreen · N presenter notes</p>
+    <!--<p class="hint-keys">← → Space step slides · F fullscreen · N presenter notes</p>-->
     <script src="./arch-diagram.js"></script>
     <script src="./transition-1-2.js"></script>
     <script src="./deck.js"></script>
