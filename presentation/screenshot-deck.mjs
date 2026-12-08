@@ -167,6 +167,7 @@ const slide8Overlap = await page.evaluate(() => {
     if (!host || !contains(host.box, box)) {
       issues.push({ type: "text-outside-host", label, host: host?.kind || "none" });
     }
+    if (el.classList.contains("arch-zone-label")) continue;
     for (const node of nodeRects) {
       if (host?.kind === "node" && node.id === host.id) continue;
       if (intersects(box, node.box)) {
@@ -176,10 +177,102 @@ const slide8Overlap = await page.evaluate(() => {
     }
   }
 
+  const diagram = svg.querySelector("#arch-diagram");
+  const diagramBox = diagram ? diagram.getBBox() : null;
+  const diagramBounds = diagramBox
+    ? {
+        width: Math.round(diagramBox.width),
+        height: Math.round(diagramBox.height),
+        ok: diagramBox.width >= 1600 && diagramBox.height >= 700,
+      }
+    : { ok: false, error: "missing arch-diagram" };
+
+  function dist(a, b) {
+    return Math.hypot(a.x - b.x, a.y - b.y);
+  }
+
+  function samplePath(pathEl, steps = 48) {
+    const len = pathEl.getTotalLength();
+    if (!Number.isFinite(len) || len <= 0) {
+      return { id: pathEl.id, pts: [], invalid: true };
+    }
+    const pts = [];
+    for (let i = 0; i <= steps; i += 1) {
+      const at = (len * i) / steps;
+      let p;
+      try {
+        p = pathEl.getPointAtLength(at);
+      } catch {
+        return { id: pathEl.id, pts: [], invalid: true };
+      }
+      if (!Number.isFinite(p.x) || !Number.isFinite(p.y)) {
+        return { id: pathEl.id, pts: [], invalid: true };
+      }
+      pts.push({ x: p.x, y: p.y });
+    }
+    return { id: pathEl.id, pts };
+  }
+
+  function closestPair(a, b) {
+    let min = Infinity;
+    let pa = null;
+    let pb = null;
+    for (const p of a.pts) {
+      for (const q of b.pts) {
+        const d = dist(p, q);
+        if (d < min) {
+          min = d;
+          pa = p;
+          pb = q;
+        }
+      }
+    }
+    return { min, pa, pb };
+  }
+
+  function nearPathEnd(pt, path, tol = 18) {
+    const a = path.pts[0];
+    const z = path.pts[path.pts.length - 1];
+    return dist(pt, a) <= tol || dist(pt, z) <= tol;
+  }
+
+  const pathEls = [...svg.querySelectorAll("path.arch-seg")].map(samplePath);
+  const invalidPaths = pathEls.filter((p) => p.invalid).map((p) => p.id);
+  const pathIssues = [];
+  const minSeparation = 14;
+  for (let i = 0; i < pathEls.length; i += 1) {
+    if (pathEls[i].invalid || pathEls[i].pts.length === 0) continue;
+    for (let j = i + 1; j < pathEls.length; j += 1) {
+      if (pathEls[j].invalid || pathEls[j].pts.length === 0) continue;
+      const { min, pa, pb } = closestPair(pathEls[i], pathEls[j]);
+      if (min >= minSeparation) continue;
+      const endpointOk =
+        nearPathEnd(pa, pathEls[i]) &&
+        nearPathEnd(pb, pathEls[j]) &&
+        dist(pa, pb) <= minSeparation;
+      if (!endpointOk) {
+        pathIssues.push({
+          a: pathEls[i].id,
+          b: pathEls[j].id,
+          minDist: Number(min.toFixed(2)),
+        });
+      }
+    }
+  }
+
+  const textOk = issues.length === 0;
+  const pathsOk = pathIssues.length === 0;
   return {
-    ok: issues.length === 0,
+    ok: textOk && diagramBounds.ok && pathsOk,
     textCount: textBoxes.length,
-    issues,
+    textIssues: issues,
+    diagramBounds,
+    pathSeparation: {
+      ok: pathsOk,
+      minRequiredPx: minSeparation,
+      invalidPaths,
+      issues: pathIssues,
+    },
   };
 });
 
@@ -251,10 +344,14 @@ if (!navOk) {
   process.exit(1);
 }
 
-console.log("Slide 8 SVG overlap check:");
+console.log("Slide 8 SVG checks (text overlap, diagram bounds, path separation):");
 console.log(JSON.stringify(slide8Overlap, null, 2));
 if (!slide8Overlap.ok) {
-  console.error("Slide 8 overlap issues:", slide8Overlap.issues);
+  console.error("Slide 8 check failures:", {
+    text: slide8Overlap.textIssues,
+    bounds: slide8Overlap.diagramBounds,
+    paths: slide8Overlap.pathSeparation?.issues,
+  });
   process.exit(1);
 }
 

@@ -450,13 +450,21 @@ body.presenter-mode {
   width: 100%;
 }
 
-.hierarchy-wrap,
+.hierarchy-wrap {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 0;
+}
+
 .arch-body {
   flex: 1;
   display: flex;
   align-items: center;
   justify-content: center;
   min-height: 0;
+  width: 100%;
 }
 
 .hierarchy-wrap svg {
@@ -467,8 +475,9 @@ body.presenter-mode {
 
 .arch-body svg {
   width: 100%;
-  height: 100%;
-  max-height: 720px;
+  height: auto;
+  max-height: 880px;
+  aspect-ratio: 16 / 9;
 }
 
 .demo-cols {
@@ -676,15 +685,19 @@ body.presenter-mode .presenter-panel {
 }
 
 .slide-body--arch {
+  flex-direction: column;
+  align-items: stretch;
   justify-content: flex-start;
+  gap: 4px;
 }
 
 .arch-route-caption {
-  margin: 10px 0 0;
-  min-height: 2.6em;
-  font-size: 30px;
+  margin: 0;
+  padding: 4px 52px 0;
+  min-height: 72px;
+  font-size: 28px;
   font-weight: 700;
-  line-height: 1.3;
+  line-height: 1.35;
   color: var(--on-surface);
 }
 
@@ -695,7 +708,7 @@ body.presenter-mode .presenter-panel {
 }
 
 .arch-svg .arch-zone-label {
-  font: 700 22px Inter, sans-serif;
+  font: 700 28px Inter, sans-serif;
   fill: var(--on-surface);
 }
 
@@ -711,17 +724,17 @@ body.presenter-mode .presenter-panel {
 }
 
 .arch-svg .arch-title {
-  font: 700 30px Inter, sans-serif;
+  font: 700 34px Inter, sans-serif;
   fill: #1c1b1f;
 }
 
 .arch-svg .arch-sub {
-  font: 400 22px Inter, sans-serif;
+  font: 400 24px Inter, sans-serif;
   fill: #775656;
 }
 
 .arch-svg .arch-tag {
-  font: 400 22px Inter, sans-serif;
+  font: 400 24px Inter, sans-serif;
   fill: #775656;
   dominant-baseline: central;
 }
@@ -735,7 +748,8 @@ body.presenter-mode .presenter-panel {
 .arch-svg .arch-seg {
   fill: none;
   stroke: #857373;
-  stroke-width: 2;
+  stroke-width: 2.5;
+  marker-end: url(#arch-arr);
 }
 
 .arch-svg .arch-seg--return {
