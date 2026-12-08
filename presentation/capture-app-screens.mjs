@@ -211,7 +211,7 @@ try {
   const dialog = page.locator(".v-overlay--active .v-card");
   await dialog.getByText("Request Vehicle", { exact: true }).waitFor();
 
-  const dayOffset = 22 + Math.floor((Date.now() / 1000) % 35);
+  const dayOffset = 22 + Math.floor((Date.now() / 1000) % 35) + Math.floor(Date.now() % 97);
   const start = new Date();
   start.setDate(start.getDate() + dayOffset);
   start.setHours(9, 0, 0, 0);
@@ -222,7 +222,7 @@ try {
   await dialog.getByLabel("Start Date & Time *").fill(formatLocalDateTime(start));
   await dialog.getByLabel("End Date & Time *").fill(formatLocalDateTime(end));
   await dialog.getByLabel("Passengers").fill("4");
-  const purpose = `Presentation deck demo ${Date.now()}`;
+  const purpose = "Presentation deck demo trip";
   await dialog.getByLabel("Purpose of Trip").fill(purpose);
   await fillDriverInDialog(dialog, page);
   await page.waitForTimeout(300);
