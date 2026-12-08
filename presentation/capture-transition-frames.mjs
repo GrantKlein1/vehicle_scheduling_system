@@ -6,9 +6,10 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const deckUrl = `file://${path.join(__dirname, "index.html")}`;
 const outDir = path.join(__dirname, "preview");
 const shots = [
+  { ms: 400, file: "transition-1-2-0400ms.png" },
+  { ms: 1200, file: "transition-1-2-1200ms.png" },
   { ms: 300, file: "transition-1-2-0300ms.png" },
   { ms: 800, file: "transition-1-2-0800ms.png" },
-  { ms: 1200, file: "transition-1-2-1200ms.png" },
   { ms: 1600, file: "transition-1-2-1600ms.png" },
   { ms: 2000, file: "transition-1-2-2000ms.png" },
   { ms: 2600, file: "transition-1-2-2600ms.png" },

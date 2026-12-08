@@ -7,6 +7,9 @@
   const STAGE_W = 1920;
   const STAGE_H = 1080;
   const VEHICLE_W = 336;
+  const VEHICLE_VB_W = 168;
+  const VEHICLE_VB_H = 70;
+  const VEHICLE_H = Math.round((VEHICLE_W * VEHICLE_VB_H) / VEHICLE_VB_W);
 
   let active = false;
   let skipRequested = false;
@@ -16,16 +19,46 @@
   }
 
   function vehicleSvg() {
-    return `<svg class="deck-vehicle-svg" viewBox="0 0 140 56" width="${VEHICLE_W}" height="${Math.round((VEHICLE_W * 56) / 140)}" aria-hidden="true" focusable="false">
-      <rect x="8" y="22" width="118" height="26" rx="4" fill="#6a1021"/>
-      <path d="M28 22h52l14-10h26v10H28z" fill="#801328"/>
-      <rect x="44" y="12" width="22" height="14" rx="2" fill="#c8d8e8" opacity="0.95"/>
-      <rect x="70" y="14" width="18" height="12" rx="2" fill="#c8d8e8" opacity="0.85"/>
-      <circle cx="38" cy="48" r="9" fill="#3d3d3d"/>
-      <circle cx="38" cy="48" r="4.5" fill="#9aa0a6"/>
-      <circle cx="102" cy="48" r="9" fill="#3d3d3d"/>
-      <circle cx="102" cy="48" r="4.5" fill="#9aa0a6"/>
-      <rect x="10" y="28" width="6" height="4" rx="1" fill="#ffdad9" opacity="0.8"/>
+    return `<svg class="deck-vehicle-svg" viewBox="0 0 ${VEHICLE_VB_W} ${VEHICLE_VB_H}" width="${VEHICLE_W}" height="${VEHICLE_H}" aria-hidden="true" focusable="false">
+      <g class="deck-pickup">
+        <circle cx="46" cy="61" r="9" fill="#3d3d3d"/>
+        <circle cx="46" cy="61" r="4.5" fill="#9aa0a6"/>
+        <circle cx="120" cy="61" r="9" fill="#3d3d3d"/>
+        <circle cx="120" cy="61" r="4.5" fill="#9aa0a6"/>
+
+        <path fill="#6a1021" d="M10 53H158V56H10Z"/>
+
+        <path fill="#801328" d="
+          M12 51V40H50L54 38L58 23.5H97.5L103.5 26.5V32.2
+          L109 34.5L162 40.5V51H12Z"/>
+
+        <path fill="#6a1021" d="M14 39.5H48V44.5H14Z"/>
+        <path fill="none" stroke="#5a0e1c" stroke-width="1" d="M12 40V51"/>
+        <path fill="none" stroke="#6a1021" stroke-width="0.65" d="M50 38V51" opacity="0.75"/>
+
+        <path fill="#6a1021" opacity="0.42" d="M109 34.5H158V41H109Z"/>
+
+        <rect x="157" y="42.5" width="8.5" height="8.5" rx="0.8" fill="#6a1021"/>
+        <rect x="159" y="44.5" width="1.3" height="6" fill="#430a16"/>
+        <rect x="161.8" y="44.5" width="1.3" height="6" fill="#430a16"/>
+        <rect x="164.6" y="44.5" width="1.3" height="6" fill="#430a16"/>
+        <rect x="151" y="45.5" width="5" height="3.8" rx="1" fill="#ebe3e5"/>
+
+        <rect x="12" y="44.2" width="2.8" height="4.8" rx="0.7" fill="#5c0f1d"/>
+
+        <path fill="#c8d8e8" d="M102 32.2L106.2 26.8L99 25.3L95.8 30.2Z"/>
+        <path fill="#801328" d="M102 32.2L106.2 26.8L104.8 26.5L101.5 31.2Z"/>
+        <rect x="77.2" y="26.2" width="13.8" height="8.3" rx="0.8" fill="#c8d8e8"/>
+        <rect x="70.2" y="27.2" width="5.3" height="7.3" rx="0.8" fill="#b8c8d8"/>
+
+        <path fill="#801328" d="M109 26.2H112.2V29H109.8L109 28.2Z"/>
+
+        <line x1="90.5" y1="34.8" x2="90.5" y2="51" stroke="#6a1021" stroke-width="0.75"/>
+        <rect x="92.5" y="44.5" width="4.5" height="1.5" rx="0.45" fill="#6a1021"/>
+
+        <ellipse cx="46" cy="51.2" rx="11.5" ry="4.5" fill="#801328"/>
+        <ellipse cx="120" cy="51.2" rx="11.5" ry="4.5" fill="#801328"/>
+      </g>
     </svg>`;
   }
 
@@ -82,7 +115,7 @@
     const startX = -VEHICLE_W * 0.45;
     const endX = STAGE_W + VEHICLE_W * 0.35;
     const baseY = STAGE_H * 0.58;
-    const wheelY = baseY + Math.round((VEHICLE_W * 56) / 140) - 18;
+    const wheelY = baseY + (61 / VEHICLE_VB_H) * VEHICLE_H;
     let lastDustX = startX;
 
     const started = performance.now();
@@ -168,5 +201,7 @@
       skipRequested = true;
     },
     durationMs: DURATION_MS,
+    vehicleMarkup: vehicleSvg,
+    vehicleDisplayHeight: VEHICLE_H,
   };
 })();
