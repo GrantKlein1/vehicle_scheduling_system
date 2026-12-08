@@ -344,76 +344,94 @@ Requestor lands on Reservation; admins land on Management.</div>
             </header>
             <div class="slide-body slide-body--fill-top">
               <div class="arch-body">
-              <svg viewBox="0 0 1540 780" role="img" aria-label="Deployment diagram">
+              <svg viewBox="0 0 1560 700" role="img" aria-label="Deployment diagram">
                 <defs>
                   <style>
-                    .a-t { font: 700 26px Inter, sans-serif; fill: #1c1b1f; }
-                    .a-s { font: 400 24px Inter, sans-serif; fill: #775656; }
+                    .a-t { font: 700 28px Inter, sans-serif; fill: #1c1b1f; }
+                    .a-s { font: 400 22px Inter, sans-serif; fill: #775656; }
                     .a-b { fill: #f9f9ff; stroke: #857373; stroke-width: 2; }
                     .a-p { fill: #ffdad9; stroke: #801328; stroke-width: 2; }
-                    .a-l { stroke: #775656; stroke-width: 2; fill: none; marker-end: url(#arr); }
-                    .a-lc { stroke: #801328; stroke-width: 2; fill: none; marker-end: url(#arrc); }
+                    .a-l { stroke: #775656; stroke-width: 2; fill: none; marker-end: url(#arr8); }
+                    .a-lr { stroke: #775656; stroke-width: 2; fill: none; marker-end: url(#arr8); stroke-dasharray: 6 5; }
                   </style>
-                  <marker id="arr" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto">
+                  <marker id="arr8" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto">
                     <polygon points="0 0, 10 3, 0 6" fill="#775656" />
                   </marker>
-                  <marker id="arrc" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto">
-                    <polygon points="0 0, 10 3, 0 6" fill="#801328" />
-                  </marker>
                 </defs>
-                <rect class="a-b" x="40" y="280" width="260" height="180" rx="8" />
-                <text class="a-t" x="170" y="340" text-anchor="middle">Browser</text>
-                <text class="a-s" x="170" y="378" text-anchor="middle">Vue 3 + Vuetify</text>
-                <rect class="a-p" x="360" y="80" width="580" height="460" rx="8" />
-                <text class="a-t" x="650" y="128" text-anchor="middle">EC2 · Ubuntu</text>
-                <rect class="a-b" x="400" y="160" width="240" height="160" rx="8" />
-                <text class="a-t" x="520" y="220" text-anchor="middle">Apache</text>
-                <text class="a-s" x="520" y="260" text-anchor="middle">Static Vue dist/</text>
-                <rect class="a-b" x="680" y="160" width="240" height="160" rx="8" />
-                <text class="a-t" x="800" y="210" text-anchor="middle">Express API</text>
-                <text class="a-s" x="800" y="248" text-anchor="middle">PORT 3024</text>
-                <text class="a-s" x="800" y="282" text-anchor="middle">systemd service</text>
-                <rect x="500" y="392" width="300" height="32" fill="#ffdad9" rx="6" />
-                <text class="a-s" x="650" y="414" text-anchor="middle">ProxyPass /vehicle-t4</text>
-                <rect class="a-b" x="530" y="500" width="240" height="120" rx="8" />
-                <text class="a-t" x="650" y="552" text-anchor="middle">MySQL</text>
-                <text class="a-s" x="650" y="590" text-anchor="middle">DB_HOST · Sequelize</text>
-                <rect class="a-b" x="1060" y="100" width="260" height="110" rx="8" />
-                <text class="a-t" x="1190" y="148" text-anchor="middle">Google OAuth</text>
-                <text class="a-s" x="1190" y="182" text-anchor="middle">OC ID token verify</text>
-                <rect class="a-b" x="1060" y="250" width="260" height="110" rx="8" />
-                <text class="a-t" x="1190" y="298" text-anchor="middle">SMTP</text>
-                <text class="a-s" x="1190" y="332" text-anchor="middle">Reservation email</text>
-                <rect class="a-p" x="1060" y="400" width="260" height="120" rx="8" />
-                <text class="a-t" x="1190" y="448" text-anchor="middle">Vercel assistant</text>
-                <text class="a-s" x="1190" y="486" text-anchor="middle">POST /api/chat</text>
-                <rect class="a-b" x="1060" y="560" width="260" height="110" rx="8" />
-                <text class="a-t" x="1190" y="608" text-anchor="middle">Groq Cloud</text>
-                <text class="a-s" x="1190" y="642" text-anchor="middle">Tool-calling model</text>
-                <path class="a-l" d="M 300 340 L 400 240" />
-                <rect x="308" y="276" width="88" height="28" fill="#fff" />
-                <text class="a-s" x="312" y="297">HTTPS</text>
-                <path class="a-l" d="M 300 400 L 350 400 L 350 278 L 680 278" />
-                <rect x="400" y="286" width="168" height="28" fill="#fff" />
-                <text class="a-s" x="404" y="307">HTTPS /vehicle-t4</text>
-                <path class="a-l" d="M 800 320 L 800 500" />
-                <rect x="812" y="398" width="56" height="28" fill="#fff" />
-                <text class="a-s" x="816" y="419">TCP</text>
-                <path class="a-l" d="M 300 360 L 380 360 L 380 155 L 1060 155" />
-                <rect x="500" y="168" width="140" height="28" fill="#fff" />
-                <text class="a-s" x="504" y="189">HTTPS OAuth</text>
-                <path class="a-l" d="M 920 295 L 980 295 L 980 305 L 1060 305" />
-                <rect x="986" y="288" width="64" height="28" fill="#fff" />
-                <text class="a-s" x="990" y="309">SMTP</text>
-                <path class="a-l" d="M 920 268 L 1000 268 L 1000 470 L 1060 470" />
-                <rect x="1008" y="348" width="210" height="28" fill="#fff" />
-                <text class="a-s" x="1012" y="369">HTTPS HMAC chat</text>
-                <path class="a-l" d="M 1190 520 L 1190 560" />
-                <rect x="1198" y="532" width="72" height="28" fill="#fff" />
-                <text class="a-s" x="1202" y="553">HTTPS</text>
-                <path class="a-l" d="M 1060 412 L 1010 412 L 1010 292 L 920 292" />
-                <rect x="828" y="300" width="188" height="28" fill="#fff" />
-                <text class="a-s" x="832" y="321">Bearer tools → API</text>
+
+                <!-- Left: Browser -->
+                <rect class="a-b" x="48" y="248" width="208" height="168" rx="8" />
+                <text class="a-t" x="152" y="310" text-anchor="middle">Browser</text>
+                <text class="a-s" x="152" y="348" text-anchor="middle">Vue 3 + Vuetify</text>
+
+                <!-- Center: EC2 stack -->
+                <rect class="a-p" x="288" y="48" width="424" height="388" rx="8" />
+                <text class="a-t" x="500" y="86" text-anchor="middle">EC2 · Ubuntu</text>
+                <rect class="a-b" x="328" y="108" width="344" height="128" rx="8" />
+                <text class="a-t" x="500" y="162" text-anchor="middle">Apache</text>
+                <text class="a-s" x="500" y="198" text-anchor="middle">Static Vue dist/</text>
+                <rect class="a-b" x="328" y="268" width="344" height="140" rx="8" />
+                <text class="a-t" x="500" y="318" text-anchor="middle">Express API</text>
+                <text class="a-s" x="500" y="354" text-anchor="middle">:3024 · systemd</text>
+
+                <!-- MySQL below EC2 -->
+                <rect class="a-b" x="300" y="468" width="400" height="112" rx="8" />
+                <text class="a-t" x="500" y="516" text-anchor="middle">MySQL</text>
+                <text class="a-s" x="500" y="552" text-anchor="middle">DB_HOST · Sequelize</text>
+
+                <!-- Right column -->
+                <rect class="a-b" x="1092" y="64" width="296" height="100" rx="8" />
+                <text class="a-t" x="1240" y="114" text-anchor="middle">Google OAuth</text>
+
+                <rect class="a-b" x="1092" y="192" width="296" height="100" rx="8" />
+                <text class="a-t" x="1240" y="242" text-anchor="middle">SMTP</text>
+
+                <rect class="a-p" x="1092" y="320" width="296" height="108" rx="8" />
+                <text class="a-t" x="1240" y="372" text-anchor="middle">Vercel assistant</text>
+
+                <rect class="a-b" x="1092" y="456" width="296" height="100" rx="8" />
+                <text class="a-t" x="1240" y="506" text-anchor="middle">Groq Cloud</text>
+
+                <!-- Connectors (drawn before labels so labels sit on top) -->
+                <!-- Browser → Apache -->
+                <path class="a-l" d="M 256 300 L 292 300 L 292 172 L 328 172" />
+                <!-- Apache → Express -->
+                <path class="a-l" d="M 500 236 L 500 268" />
+                <!-- Express → MySQL -->
+                <path class="a-l" d="M 500 408 L 500 468" />
+                <!-- Express fan-out (distinct elbow y per target) -->
+                <path class="a-l" d="M 672 332 L 760 332 L 760 114 L 1092 114" />
+                <path class="a-l" d="M 672 352 L 800 352 L 800 242 L 1092 242" />
+                <path class="a-l" d="M 672 372 L 920 372 L 920 374 L 1092 374" />
+                <!-- Vercel → Express return (offset below outbound) -->
+                <path class="a-lr" d="M 1092 406 L 940 406 L 940 392 L 672 392" />
+                <!-- Vercel → Groq -->
+                <path class="a-l" d="M 1240 428 L 1240 456" />
+
+                <!-- Labels on white pads, offset beside lines (not on strokes) -->
+                <rect x="214" y="268" width="76" height="30" fill="#fff" rx="4" />
+                <text class="a-s" x="222" y="289">HTTPS</text>
+
+                <rect x="512" y="238" width="196" height="30" fill="#fff" rx="4" />
+                <text class="a-s" x="520" y="259">ProxyPass /vehicle-t4</text>
+
+                <rect x="512" y="428" width="52" height="30" fill="#fff" rx="4" />
+                <text class="a-s" x="520" y="449">TCP</text>
+
+                <rect x="762" y="78" width="152" height="30" fill="#fff" rx="4" />
+                <text class="a-s" x="770" y="99">verify ID token</text>
+
+                <rect x="812" y="206" width="58" height="30" fill="#fff" rx="4" />
+                <text class="a-s" x="820" y="227">email</text>
+
+                <rect x="928" y="328" width="144" height="30" fill="#fff" rx="4" />
+                <text class="a-s" x="936" y="349">HMAC /api/chat</text>
+
+                <rect x="948" y="414" width="98" height="30" fill="#fff" rx="4" />
+                <text class="a-s" x="956" y="435">tool calls</text>
+
+                <rect x="1276" y="428" width="72" height="30" fill="#fff" rx="4" />
+                <text class="a-s" x="1284" y="449">HTTPS</text>
               </svg>
               </div>
               <p class="arch-caption">CI: push to <strong>main</strong> runs tests, SSH-deploys frontend dist and backend bundle, then <strong>systemctl restart vehicle-t4-backend</strong>.</p>
