@@ -11,19 +11,31 @@
   const counterEl = document.getElementById("slide-counter");
 
   let index = 0;
+  let stepIndex = 0;
   let presenterWindow = null;
 
   function parseHash() {
     const raw = window.location.hash.replace(/^#/, "");
-    const n = parseInt(raw, 10);
-    if (Number.isFinite(n) && n >= 1 && n <= slides.length) {
-      return n - 1;
-    }
-    return 0;
+    const parts = raw.split(/[.-]/);
+    const n = parseInt(parts[0], 10);
+    const slideIdx = Number.isFinite(n) && n >= 1 && n <= slides.length ? n - 1 : 0;
+    const stepPart = parts[1] != null ? parseInt(parts[1], 10) : 1;
+    const step = Number.isFinite(stepPart) ? Math.max(0, stepPart - 1) : 0;
+    return { slideIdx, step };
   }
 
-  function setHash(i) {
-    const next = `#${i + 1}`;
+  function stepCount(i) {
+    const n = parseInt(slides[i]?.dataset.steps || "1", 10);
+    return Number.isFinite(n) && n > 0 ? n : 1;
+  }
+
+  function isStepped(i) {
+    return stepCount(i) > 1;
+  }
+
+  function setHash(i, step) {
+    const stepped = isStepped(i);
+    const next = stepped ? `#${i + 1}-${step + 1}` : `#${i + 1}`;
     if (window.location.hash !== next) {
       window.history.replaceState(null, "", next);
     }
@@ -39,24 +51,103 @@
     });
   }
 
-  function show(i) {
-    index = Math.max(0, Math.min(slides.length - 1, i));
+  function applyStep(slideEl, step) {
+    if (!slideEl) return;
+    const count = stepCount(index);
+    const clamped = Math.max(0, Math.min(count - 1, step));
+    slideEl.dataset.currentStep = String(clamped);
+
+    slideEl.querySelectorAll(".step-shot").forEach((shot) => {
+      const shotN = parseInt(shot.dataset.step || "0", 10);
+      shot.classList.toggle("is-active", shotN === clamped + 1);
+    });
+
+    slideEl.querySelectorAll(".step-track").forEach((track) => {
+      const trackN = parseInt(track.dataset.step || "0", 10);
+      track.classList.toggle("is-active", trackN === clamped + 1);
+    });
+
+    const captionEl = slideEl.querySelector("[data-arch-caption]");
+    const captions = slideEl.dataset.archCaptions;
+    if (captionEl && captions) {
+      try {
+        const list = JSON.parse(captions);
+        captionEl.textContent = list[clamped] || "";
+      } catch {
+        /* ignore */
+      }
+    }
+
+    const noteEl = slideEl.querySelector("[data-step-note]");
+    const stepNotes = slideEl.dataset.stepNotes;
+    if (noteEl && stepNotes) {
+      try {
+        const list = JSON.parse(stepNotes);
+        noteEl.textContent = list[clamped] || "";
+      } catch {
+        /* ignore */
+      }
+    }
+
+    window.dispatchEvent(
+      new CustomEvent("deck-step", {
+        detail: { slideIndex: index, slideNumber: index + 1, step: clamped },
+      })
+    );
+  }
+
+  function show(i, opts = {}) {
+    const nextIndex = Math.max(0, Math.min(slides.length - 1, i));
+    const enteringNewSlide = nextIndex !== index;
+    index = nextIndex;
+
+    if (opts.step != null) {
+      stepIndex = Math.max(0, Math.min(stepCount(index) - 1, opts.step));
+    } else if (enteringNewSlide && !opts.keepStep) {
+      stepIndex = 0;
+    }
+
     slides.forEach((el, j) => {
       el.classList.toggle("is-active", j === index);
     });
+
+    applyStep(slides[index], stepIndex);
+
     if (counterEl) {
-      counterEl.textContent = `${index + 1} / ${slides.length}`;
+      let label = `${index + 1} / ${slides.length}`;
+      if (isStepped(index)) {
+        label += ` · ${stepIndex + 1}/${stepCount(index)}`;
+      }
+      counterEl.textContent = label;
     }
-    setHash(index);
+    setHash(index, stepIndex);
     syncPresenter();
   }
 
   function next() {
+    if (isStepped(index) && stepIndex < stepCount(index) - 1) {
+      stepIndex += 1;
+      applyStep(slides[index], stepIndex);
+      setHash(index, stepIndex);
+      syncPresenter();
+      return;
+    }
+    stepIndex = 0;
     show(index + 1);
   }
 
   function prev() {
-    show(index - 1);
+    if (isStepped(index) && stepIndex > 0) {
+      stepIndex -= 1;
+      applyStep(slides[index], stepIndex);
+      setHash(index, stepIndex);
+      syncPresenter();
+      return;
+    }
+    const newIndex = index - 1;
+    if (newIndex < 0) return;
+    const lastStep = stepCount(newIndex) - 1;
+    show(newIndex, { step: lastStep, keepStep: true });
   }
 
   function scaleStage() {
@@ -71,23 +162,41 @@
     stageWrap.style.marginTop = `${oy}px`;
   }
 
-  function slideMeta(i) {
+  function slideMeta(i, step) {
     const el = slides[i];
-    return {
-      title: el.querySelector(".slide-title, h1")?.textContent?.trim() || `Slide ${i + 1}`,
-      notes: el.querySelector(".slide-note")?.textContent?.trim() || "",
-    };
+    const title = el.querySelector(".slide-title, h1")?.textContent?.trim() || `Slide ${i + 1}`;
+    let notes = el.querySelector(".slide-note")?.textContent?.trim() || "";
+    const stepNotes = el.dataset.stepNotes;
+    if (stepNotes) {
+      try {
+        const list = JSON.parse(stepNotes);
+        if (list[step]) notes = list[step];
+      } catch {
+        /* ignore */
+      }
+    }
+    const stepped = isStepped(i);
+    const stepLabel = stepped ? ` (step ${step + 1}/${stepCount(i)})` : "";
+    return { title: `${title}${stepLabel}`, notes };
   }
 
   function syncPresenter() {
     if (!presenterWindow || presenterWindow.closed) return;
-    const cur = slideMeta(index);
-    const nxt = index < slides.length - 1 ? slideMeta(index + 1) : { title: "(end)" };
+    const cur = slideMeta(index, stepIndex);
+    const nxt =
+      index < slides.length - 1 || (isStepped(index) && stepIndex < stepCount(index) - 1)
+        ? slideMeta(
+            isStepped(index) && stepIndex < stepCount(index) - 1 ? index : index + 1,
+            isStepped(index) && stepIndex < stepCount(index) - 1 ? stepIndex + 1 : 0
+          )
+        : { title: "(end)" };
     presenterWindow.postMessage(
       {
         type: "deck-update",
         index: index + 1,
         total: slides.length,
+        step: stepIndex + 1,
+        stepTotal: stepCount(index),
         title: cur.title,
         notes: cur.notes,
         nextTitle: nxt.title,
@@ -123,6 +232,7 @@
         break;
       case "Home":
         e.preventDefault();
+        stepIndex = 0;
         show(0);
         break;
       case "End":
@@ -151,12 +261,15 @@
   function initMainDeck() {
     document.body.classList.remove("presenter-mode");
     refreshFooters();
-    index = parseHash();
-    show(index);
+    const parsed = parseHash();
+    show(parsed.slideIdx, { step: parsed.step, keepStep: true });
     scaleStage();
     window.addEventListener("resize", scaleStage);
     window.addEventListener("keydown", onKey);
-    window.addEventListener("hashchange", () => show(parseHash()));
+    window.addEventListener("hashchange", () => {
+      const p = parseHash();
+      show(p.slideIdx, { step: p.step, keepStep: true });
+    });
     stage?.addEventListener("click", (e) => {
       const rect = stage.getBoundingClientRect();
       const x = e.clientX - rect.left;
@@ -192,7 +305,10 @@
 
     window.addEventListener("message", (e) => {
       if (e.data?.type !== "deck-update") return;
-      document.getElementById("p-slide-num").textContent = `Slide ${e.data.index} of ${e.data.total}`;
+      const stepLabel =
+        e.data.stepTotal > 1 ? ` · step ${e.data.step} of ${e.data.stepTotal}` : "";
+      document.getElementById("p-slide-num").textContent =
+        `Slide ${e.data.index} of ${e.data.total}${stepLabel}`;
       document.getElementById("p-title").textContent = e.data.title;
       document.getElementById("p-notes").textContent = e.data.notes;
       document.getElementById("p-next").textContent = e.data.nextTitle;
@@ -208,4 +324,6 @@
   } else {
     initMainDeck();
   }
+
+  window.__deck = { show, next, prev, getIndex: () => index, getStep: () => stepIndex };
 })();

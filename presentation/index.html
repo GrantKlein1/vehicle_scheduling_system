@@ -31,10 +31,27 @@ Mention this deck supports a live demo, not a feature tour.</div>
             <header class="slide-header">
               <h2 class="slide-title">Problem statement</h2>
             </header>
-            <div class="slide-body lines-3">
-              <p>OC departments share a small fleet across campus areas.</p>
-              <p>Paper and email make conflicts hard to spot and approve.</p>
-              <p>We need one place to request, approve, and maintain vehicles.</p>
+            <div class="slide-body slide-body--problem">
+              <p class="problem-framing">
+                Scheduling OC vehicles shouldn't take a stack of emails.
+              </p>
+              <div class="problem-grid">
+                <article class="problem-point">
+                  <span class="problem-icon mdi mdi-car-multiple" aria-hidden="true"></span>
+                  <p class="problem-label">Shared fleet</p>
+                  <p class="problem-line">Departments share a small pool across campus areas.</p>
+                </article>
+                <article class="problem-point">
+                  <span class="problem-icon mdi mdi-email-alert-outline" aria-hidden="true"></span>
+                  <p class="problem-label">Hard to track</p>
+                  <p class="problem-line">Paper and email hide conflicts until the day of the trip.</p>
+                </article>
+                <article class="problem-point">
+                  <span class="problem-icon mdi mdi-clipboard-check-outline" aria-hidden="true"></span>
+                  <p class="problem-label">One workflow</p>
+                  <p class="problem-line">Staff need one place to request, approve, and maintain vehicles.</p>
+                </article>
+              </div>
             </div>
             <div class="slide-note">Presenter: Evan Krizer
 Audience: staff who already reserve vehicles.
@@ -88,38 +105,40 @@ Point listeners to MenuBar items they will see in the demo.</div>
             <div class="slide-footer">3 / 11</div>
           </section>
 
-          <section class="slide" data-slide="4">
+          <section class="slide slide--stepped" data-slide="4" data-steps="3">
             <header class="slide-header">
               <h2 class="slide-title">Requestor: reserve a vehicle</h2>
             </header>
-            <div class="slide-body slide-body--flow">
-              <div class="flow-row">
-                <div class="flow-step">
-                  <img
-                    class="flow-shot"
-                    src="./screens/slide-04-1.png"
-                    alt="Requestor reservations list with Add Reservation"
-                  />
-                  <p class="flow-caption">1 · Open Reservation</p>
+            <div class="slide-body slide-body--stepped">
+              <div class="step-layout">
+                <div class="step-stage" aria-live="polite">
+                  <figure class="step-shot is-active" data-step="1">
+                    <img src="./screens/slide-04-1.png" alt="Reservations list with Add Reservation" />
+                    <span class="step-ring" style="top: 10%; left: 83%; width: 12%; height: 4.8%"></span>
+                  </figure>
+                  <figure class="step-shot" data-step="2">
+                    <img src="./screens/slide-04-2.png" alt="Request Vehicle dialog filled in" />
+                    <span class="step-ring" style="top: 78%; left: 62%; width: 16%; height: 5%"></span>
+                  </figure>
+                  <figure class="step-shot" data-step="3">
+                    <img src="./screens/slide-04-3.png" alt="Pending reservation trip details" />
+                    <span class="step-ring" style="top: 22%; left: 58%; width: 11%; height: 3.5%"></span>
+                  </figure>
                 </div>
-                <div class="flow-arrow" aria-hidden="true">→</div>
-                <div class="flow-step">
-                  <img
-                    class="flow-shot"
-                    src="./screens/slide-04-2.png"
-                    alt="Request Vehicle dialog with vehicle, destination, and dates filled in"
-                  />
-                  <p class="flow-caption">2 · Request Vehicle dialog</p>
-                </div>
-                <div class="flow-arrow" aria-hidden="true">→</div>
-                <div class="flow-step">
-                  <img
-                    class="flow-shot"
-                    src="./screens/slide-04-3.png"
-                    alt="Pending reservation trip details after submit"
-                  />
-                  <p class="flow-caption">3 · Pending + submit email</p>
-                </div>
+                <ol class="step-tracker">
+                  <li class="step-track is-active" data-step="1">
+                    <span class="step-bullet">1</span>
+                    <span class="step-text">Open Reservation → Add Reservation</span>
+                  </li>
+                  <li class="step-track" data-step="2">
+                    <span class="step-bullet">2</span>
+                    <span class="step-text">Request Vehicle → fill trip → Submit Request</span>
+                  </li>
+                  <li class="step-track" data-step="3">
+                    <span class="step-bullet">3</span>
+                    <span class="step-text">Pending on list + submit email to admins</span>
+                  </li>
+                </ol>
               </div>
             </div>
             <div class="slide-note">Presenter: Ana Vakanjac
@@ -128,38 +147,40 @@ Mention emails to requestor and administrators on submit.</div>
             <div class="slide-footer">4 / 11</div>
           </section>
 
-          <section class="slide" data-slide="5">
+          <section class="slide slide--stepped" data-slide="5" data-steps="3">
             <header class="slide-header">
               <h2 class="slide-title">Admin: approve a reservation</h2>
             </header>
-            <div class="slide-body slide-body--flow">
-              <div class="flow-row">
-                <div class="flow-step">
-                  <img
-                    class="flow-shot"
-                    src="./screens/slide-05-1.png"
-                    alt="Management Pending Approvals list"
-                  />
-                  <p class="flow-caption">1 · Management → Pending</p>
+            <div class="slide-body slide-body--stepped">
+              <div class="step-layout">
+                <div class="step-stage" aria-live="polite">
+                  <figure class="step-shot is-active" data-step="1">
+                    <img src="./screens/slide-05-1.png" alt="Pending Approvals queue" />
+                    <span class="step-ring" style="top: 16%; left: 4%; width: 88%; height: 22%"></span>
+                  </figure>
+                  <figure class="step-shot" data-step="2">
+                    <img src="./screens/slide-05-2.png" alt="Trip details with Approve and Deny" />
+                    <span class="step-ring" style="top: 72%; left: 12%; width: 14%; height: 5%"></span>
+                  </figure>
+                  <figure class="step-shot" data-step="3">
+                    <img src="./screens/slide-05-3.png" alt="Approved reservation with status chip" />
+                    <span class="step-ring" style="top: 20%; left: 56%; width: 12%; height: 3.8%"></span>
+                  </figure>
                 </div>
-                <div class="flow-arrow" aria-hidden="true">→</div>
-                <div class="flow-step">
-                  <img
-                    class="flow-shot"
-                    src="./screens/slide-05-2.png"
-                    alt="Pending reservation detail with Approve and Deny"
-                  />
-                  <p class="flow-caption">2 · Review trip details</p>
-                </div>
-                <div class="flow-arrow" aria-hidden="true">→</div>
-                <div class="flow-step">
-                  <img
-                    class="flow-shot"
-                    src="./screens/slide-05-3.png"
-                    alt="Approved reservation on Pending Approvals tab"
-                  />
-                  <p class="flow-caption">3 · Approved + email</p>
-                </div>
+                <ol class="step-tracker">
+                  <li class="step-track is-active" data-step="1">
+                    <span class="step-bullet">1</span>
+                    <span class="step-text">Management → Pending Approvals</span>
+                  </li>
+                  <li class="step-track" data-step="2">
+                    <span class="step-bullet">2</span>
+                    <span class="step-text">Open trip → Approve or Deny</span>
+                  </li>
+                  <li class="step-track" data-step="3">
+                    <span class="step-bullet">3</span>
+                    <span class="step-text">Approved chip + email to requestor</span>
+                  </li>
+                </ol>
               </div>
             </div>
             <div class="slide-note">Presenter: Grant Klein
@@ -168,43 +189,45 @@ Optional: Reassign vehicles before Approve on the same tab.</div>
             <div class="slide-footer">5 / 11</div>
           </section>
 
-          <section class="slide" data-slide="6">
+          <section class="slide slide--stepped" data-slide="6" data-steps="3">
             <header class="slide-header">
               <h2 class="slide-title">After the trip: status and maintenance</h2>
               <p class="slide-subtitle">No “return vehicle” screen — statuses advance in the API</p>
             </header>
-            <div class="slide-body slide-body--flow">
+            <div class="slide-body slide-body--stepped">
               <p class="flow-note">
                 Trips move approved → in progress → completed on schedule refresh. Requestors can
                 Request service; Maintenance sets vehicles back to Available.
               </p>
-              <div class="flow-row">
-                <div class="flow-step">
-                  <img
-                    class="flow-shot"
-                    src="./screens/slide-06-1.png"
-                    alt="Requestor view of an in-progress reservation"
-                  />
-                  <p class="flow-caption">1 · Trip in progress</p>
+              <div class="step-layout">
+                <div class="step-stage" aria-live="polite">
+                  <figure class="step-shot is-active" data-step="1">
+                    <img src="./screens/slide-06-1.png" alt="In progress reservation" />
+                    <span class="step-ring" style="top: 24%; left: 58%; width: 12%; height: 3.6%"></span>
+                  </figure>
+                  <figure class="step-shot" data-step="2">
+                    <img src="./screens/slide-06-2.png" alt="Completed reservation" />
+                    <span class="step-ring" style="top: 22%; left: 58%; width: 12%; height: 3.6%"></span>
+                  </figure>
+                  <figure class="step-shot" data-step="3">
+                    <img src="./screens/slide-06-3.png" alt="Maintenance tab" />
+                    <span class="step-ring" style="top: 13%; left: 36%; width: 18%; height: 4%"></span>
+                  </figure>
                 </div>
-                <div class="flow-arrow" aria-hidden="true">→</div>
-                <div class="flow-step">
-                  <img
-                    class="flow-shot"
-                    src="./screens/slide-06-2.png"
-                    alt="Requestor view of a completed reservation"
-                  />
-                  <p class="flow-caption">2 · Auto-completed</p>
-                </div>
-                <div class="flow-arrow" aria-hidden="true">→</div>
-                <div class="flow-step">
-                  <img
-                    class="flow-shot"
-                    src="./screens/slide-06-3.png"
-                    alt="Management Maintenance tab with vehicle status"
-                  />
-                  <p class="flow-caption">3 · Maintenance tab</p>
-                </div>
+                <ol class="step-tracker">
+                  <li class="step-track is-active" data-step="1">
+                    <span class="step-bullet">1</span>
+                    <span class="step-text">Trip in progress (API refresh)</span>
+                  </li>
+                  <li class="step-track" data-step="2">
+                    <span class="step-bullet">2</span>
+                    <span class="step-text">Auto-completed after end time</span>
+                  </li>
+                  <li class="step-track" data-step="3">
+                    <span class="step-bullet">3</span>
+                    <span class="step-text">Maintenance → status &amp; Log service</span>
+                  </li>
+                </ol>
               </div>
             </div>
             <div class="slide-note">Presenter: Jaxen Roden
@@ -219,65 +242,62 @@ Demo Request service or close a service request if time allows.</div>
               <p class="slide-subtitle">Routes and MenuBar (role-filtered)</p>
             </header>
             <div class="slide-body hierarchy-wrap">
-              <svg viewBox="0 0 1520 720" role="img" aria-label="Navigation tree">
-                <defs>
-                  <style>
-                    .ht { font: 700 26px Inter, sans-serif; fill: #1c1b1f; }
-                    .hr { font: 400 24px Inter, sans-serif; fill: #775656; }
-                    .hl { font: 400 24px Inter, sans-serif; fill: #1c1b1f; }
-                    .box { fill: #f7f3f4; stroke: #857373; stroke-width: 2; }
-                    .box-p { fill: #ffdad9; stroke: #801328; stroke-width: 2; }
-                    .line { stroke: #857373; stroke-width: 2; fill: none; }
-                  </style>
-                </defs>
-                <rect class="box-p" x="660" y="24" width="200" height="88" rx="8" />
-                <text class="ht" x="760" y="62" text-anchor="middle">Login</text>
-                <text class="hr" x="760" y="92" text-anchor="middle">/login</text>
-                <line class="line" x1="760" y1="112" x2="760" y2="138" />
-                <rect class="box" x="620" y="138" width="280" height="88" rx="8" />
-                <text class="ht" x="760" y="176" text-anchor="middle">Home</text>
-                <text class="hr" x="760" y="206" text-anchor="middle">/ → role home</text>
-                <line class="line" x1="760" y1="226" x2="760" y2="252" />
-                <line class="line" x1="150" y1="252" x2="1370" y2="252" />
-                <line class="line" x1="150" y1="252" x2="150" y2="278" />
-                <rect class="box" x="50" y="278" width="200" height="96" rx="8" />
-                <text class="ht" x="150" y="318" text-anchor="middle">Vehicles</text>
-                <text class="hr" x="150" y="350" text-anchor="middle">/vehicle</text>
-                <line class="line" x1="370" y1="252" x2="370" y2="278" />
-                <rect class="box" x="270" y="278" width="200" height="96" rx="8" />
-                <text class="ht" x="370" y="318" text-anchor="middle">Destinations</text>
-                <text class="hr" x="370" y="350" text-anchor="middle">/destination</text>
-                <line class="line" x1="590" y1="252" x2="590" y2="278" />
-                <rect class="box" x="490" y="278" width="200" height="96" rx="8" />
-                <text class="ht" x="590" y="318" text-anchor="middle">Drivers</text>
-                <text class="hr" x="590" y="350" text-anchor="middle">/driver</text>
-                <line class="line" x1="810" y1="252" x2="810" y2="278" />
-                <rect class="box" x="710" y="278" width="200" height="96" rx="8" />
-                <text class="ht" x="810" y="318" text-anchor="middle">Areas</text>
-                <text class="hr" x="810" y="350" text-anchor="middle">/area</text>
-                <line class="line" x1="1030" y1="252" x2="1030" y2="278" />
-                <rect class="box-p" x="930" y="278" width="200" height="96" rx="8" />
-                <text class="ht" x="1030" y="318" text-anchor="middle">Reservations</text>
-                <text class="hr" x="1030" y="350" text-anchor="middle">/reservations</text>
-                <line class="line" x1="1250" y1="252" x2="1250" y2="278" />
-                <rect class="box-p" x="1150" y="278" width="200" height="96" rx="8" />
-                <text class="ht" x="1250" y="318" text-anchor="middle">Management</text>
-                <text class="hr" x="1250" y="350" text-anchor="middle">/management</text>
-                <line class="line" x1="1250" y1="374" x2="1250" y2="410" />
-                <rect class="box" x="1080" y="410" width="340" height="72" rx="8" />
-                <text class="hl" x="1250" y="455" text-anchor="middle">Pending Approvals</text>
-                <rect class="box" x="1080" y="496" width="340" height="72" rx="8" />
-                <text class="hl" x="1250" y="541" text-anchor="middle">Weekly Calendar</text>
-                <rect class="box" x="1080" y="582" width="340" height="72" rx="8" />
-                <text class="hl" x="1250" y="627" text-anchor="middle">Maintenance</text>
-                <rect class="box" x="50" y="430" width="400" height="260" rx="8" fill="#fff" />
-                <text class="ht" x="70" y="470">Role notes</text>
-                <text class="hl" x="70" y="512">Requestor → Reservations home</text>
-                <text class="hl" x="70" y="552">Admin / Maintenance → Management</text>
-                <text class="hl" x="70" y="592">Area: fleet tabs scoped to one area</text>
-                <text class="hl" x="70" y="632">/admin redirects to Management</text>
-                <text class="hl" x="70" y="672">Assistant: app bar robot drawer</text>
-              </svg>
+              <div class="nav-tree" id="nav-tree" role="img" aria-label="Navigation tree">
+                <div class="nav-tree__spine">
+                  <div class="nav-node nav-node--accent" data-node>
+                    <span class="nav-node__title">Login</span>
+                    <span class="nav-node__route">/login</span>
+                  </div>
+                  <div class="nav-connector nav-connector--v" aria-hidden="true"></div>
+                  <div class="nav-node" data-node>
+                    <span class="nav-node__title">Home</span>
+                    <span class="nav-node__route">/ → role home</span>
+                  </div>
+                  <div class="nav-connector nav-connector--v" aria-hidden="true"></div>
+                  <div class="nav-connector nav-connector--h" aria-hidden="true"></div>
+                </div>
+                <div class="nav-tree__routes">
+                  <div class="nav-node" data-node>
+                    <span class="nav-node__title">Vehicles</span>
+                    <span class="nav-node__route">/vehicle</span>
+                  </div>
+                  <div class="nav-node" data-node>
+                    <span class="nav-node__title">Destinations</span>
+                    <span class="nav-node__route">/destination</span>
+                  </div>
+                  <div class="nav-node" data-node>
+                    <span class="nav-node__title">Drivers</span>
+                    <span class="nav-node__route">/driver</span>
+                  </div>
+                  <div class="nav-node" data-node>
+                    <span class="nav-node__title">Areas</span>
+                    <span class="nav-node__route">/area</span>
+                  </div>
+                  <div class="nav-node nav-node--accent" data-node>
+                    <span class="nav-node__title">Reservations</span>
+                    <span class="nav-node__route">/reservations</span>
+                  </div>
+                  <div class="nav-node nav-node--accent nav-node--stack" data-node>
+                    <span class="nav-node__title">Management</span>
+                    <span class="nav-node__route">/management</span>
+                    <ul class="nav-sub">
+                      <li data-node>Pending Approvals</li>
+                      <li data-node>Weekly Calendar</li>
+                      <li data-node>Maintenance</li>
+                    </ul>
+                  </div>
+                </div>
+                <div class="nav-node nav-node--notes" data-node>
+                  <span class="nav-node__title">Role notes</span>
+                  <ul class="nav-notes-list">
+                    <li>Requestor → Reservations home</li>
+                    <li>Admin / Maintenance → Management</li>
+                    <li>Area tabs scoped to one area</li>
+                    <li>/admin redirects to Management</li>
+                    <li>Assistant: app bar robot drawer</li>
+                  </ul>
+                </div>
+              </div>
             </div>
             <div class="slide-note">Presenter: Evan Krizer
 Emphasize MenuBar hides items per role.
@@ -285,111 +305,102 @@ Requestor lands on Reservation; admins land on Management.</div>
             <div class="slide-footer">7 / 11</div>
           </section>
 
-          <section class="slide arch-slide" data-slide="8">
+          <section
+            class="slide arch-slide slide--stepped"
+            data-slide="8"
+            data-steps="6"
+            data-arch-captions='["Full deployment map — press → to walk each live request path.","Step 1 — Load the app: Browser → Apache (HTTPS) → static Vue bundle returns.","Step 2 — API call: Browser → Apache → ProxyPass /vehicle-t4 → Express → MySQL, then JSON back.","Step 3 — Sign-in: Browser → Google ID token → Express verifies with Google → session row in MySQL.","Step 4 — Reservation email: Express → SMTP → staff inboxes on submit / approve / deny.","Step 5 — Assistant: Express → Vercel (HMAC /api/chat) → Groq; tool calls back to Express; user confirms POST /reservations."]'
+            data-step-notes='["CI: push to main runs tests, SSH-deploys dist + backend, systemctl restart vehicle-t4-backend.","Apache serves the built Vue app over HTTPS — no Node in the browser.","Express on :3024 behind ProxyPass; Sequelize uses MySQL on the same host.","Google OAuth restricted to @eagles.oc.edu; JWT session stored server-side.","Nodemailer SMTP notifies requestors and area admins on lifecycle events.","Assistant never books directly — draft in UI, create via Express POST /reservations."]'
+          >
             <header class="slide-header">
               <h2 class="slide-title">Deployment architecture</h2>
             </header>
-            <div class="slide-body slide-body--fill-top">
+            <div class="slide-body slide-body--arch">
               <div class="arch-body">
-              <svg viewBox="0 0 1560 700" role="img" aria-label="Deployment diagram">
-                <defs>
-                  <style>
-                    .a-t { font: 700 28px Inter, sans-serif; fill: #1c1b1f; }
-                    .a-s { font: 400 22px Inter, sans-serif; fill: #775656; }
-                    .a-b { fill: #f9f9ff; stroke: #857373; stroke-width: 2; }
-                    .a-p { fill: #ffdad9; stroke: #801328; stroke-width: 2; }
-                    .a-l { stroke: #775656; stroke-width: 2; fill: none; marker-end: url(#arr8); }
-                    .a-lr { stroke: #775656; stroke-width: 2; fill: none; marker-end: url(#arr8); stroke-dasharray: 6 5; }
-                  </style>
-                  <marker id="arr8" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto">
-                    <polygon points="0 0, 10 3, 0 6" fill="#775656" />
-                  </marker>
-                </defs>
-
-                <!-- Left: Browser -->
-                <rect class="a-b" x="48" y="248" width="208" height="168" rx="8" />
-                <text class="a-t" x="152" y="310" text-anchor="middle">Browser</text>
-                <text class="a-s" x="152" y="348" text-anchor="middle">Vue 3 + Vuetify</text>
-
-                <!-- Center: EC2 stack -->
-                <rect class="a-p" x="288" y="48" width="424" height="388" rx="8" />
-                <text class="a-t" x="500" y="86" text-anchor="middle">EC2 · Ubuntu</text>
-                <rect class="a-b" x="328" y="108" width="344" height="128" rx="8" />
-                <text class="a-t" x="500" y="162" text-anchor="middle">Apache</text>
-                <text class="a-s" x="500" y="198" text-anchor="middle">Static Vue dist/</text>
-                <rect class="a-b" x="328" y="268" width="344" height="140" rx="8" />
-                <text class="a-t" x="500" y="318" text-anchor="middle">Express API</text>
-                <text class="a-s" x="500" y="354" text-anchor="middle">:3024 · systemd</text>
-
-                <!-- MySQL below EC2 -->
-                <rect class="a-b" x="300" y="468" width="400" height="112" rx="8" />
-                <text class="a-t" x="500" y="516" text-anchor="middle">MySQL</text>
-                <text class="a-s" x="500" y="552" text-anchor="middle">DB_HOST · Sequelize</text>
-
-                <!-- Right column -->
-                <rect class="a-b" x="1092" y="64" width="296" height="100" rx="8" />
-                <text class="a-t" x="1240" y="114" text-anchor="middle">Google OAuth</text>
-
-                <rect class="a-b" x="1092" y="192" width="296" height="100" rx="8" />
-                <text class="a-t" x="1240" y="242" text-anchor="middle">SMTP</text>
-
-                <rect class="a-p" x="1092" y="320" width="296" height="108" rx="8" />
-                <text class="a-t" x="1240" y="372" text-anchor="middle">Vercel assistant</text>
-
-                <rect class="a-b" x="1092" y="456" width="296" height="100" rx="8" />
-                <text class="a-t" x="1240" y="506" text-anchor="middle">Groq Cloud</text>
-
-                <!-- Connectors (drawn before labels so labels sit on top) -->
-                <!-- Browser → Apache -->
-                <path class="a-l" d="M 256 300 L 292 300 L 292 172 L 328 172" />
-                <!-- Apache → Express -->
-                <path class="a-l" d="M 500 236 L 500 268" />
-                <!-- Express → MySQL -->
-                <path class="a-l" d="M 500 408 L 500 468" />
-                <!-- Express fan-out (distinct elbow y per target) -->
-                <path class="a-l" d="M 672 332 L 760 332 L 760 114 L 1092 114" />
-                <path class="a-l" d="M 672 352 L 800 352 L 800 242 L 1092 242" />
-                <path class="a-l" d="M 672 372 L 920 372 L 920 374 L 1092 374" />
-                <!-- Vercel → Express return (offset below outbound) -->
-                <path class="a-lr" d="M 1092 406 L 940 406 L 940 392 L 672 392" />
-                <!-- Vercel → Groq -->
-                <path class="a-l" d="M 1240 428 L 1240 456" />
-
-                <!-- Labels on white pads, offset beside lines (not on strokes) -->
-                <rect x="214" y="268" width="76" height="30" fill="#fff" rx="4" />
-                <text class="a-s" x="222" y="289">HTTPS</text>
-
-                <rect x="512" y="238" width="196" height="30" fill="#fff" rx="4" />
-                <text class="a-s" x="520" y="259">ProxyPass /vehicle-t4</text>
-
-                <rect x="512" y="428" width="52" height="30" fill="#fff" rx="4" />
-                <text class="a-s" x="520" y="449">TCP</text>
-
-                <rect x="762" y="78" width="152" height="30" fill="#fff" rx="4" />
-                <text class="a-s" x="770" y="99">verify ID token</text>
-
-                <rect x="812" y="206" width="58" height="30" fill="#fff" rx="4" />
-                <text class="a-s" x="820" y="227">email</text>
-
-                <rect x="928" y="328" width="144" height="30" fill="#fff" rx="4" />
-                <text class="a-s" x="936" y="349">HMAC /api/chat</text>
-
-                <rect x="948" y="414" width="98" height="30" fill="#fff" rx="4" />
-                <text class="a-s" x="956" y="435">tool calls</text>
-
-                <rect x="1276" y="428" width="72" height="30" fill="#fff" rx="4" />
-                <text class="a-s" x="1284" y="449">HTTPS</text>
-              </svg>
+                <svg id="arch-routing-svg" class="arch-svg" viewBox="0 0 1480 560" role="img" aria-label="Animated deployment routing">
+                  <defs>
+                    <marker id="arch-arr" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto">
+                      <polygon points="0 0, 9 3, 0 6" fill="#775656" />
+                    </marker>
+                    <marker id="arch-arr-on" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto">
+                      <polygon points="0 0, 9 3, 0 6" fill="#801328" />
+                    </marker>
+                  </defs>
+                  <g class="arch-link-layer">
+                    <path id="seg-load-out" class="arch-seg" d="M 184 278 H 220 V 112 H 260" marker-end="url(#arch-arr)" />
+                    <path id="seg-load-back" class="arch-seg arch-seg--return" d="M 260 112 H 220 V 278 H 184" marker-end="url(#arch-arr)" />
+                    <path id="seg-api-b-ap" class="arch-seg" d="M 184 292 H 236 V 218 H 260" marker-end="url(#arch-arr)" />
+                    <path id="seg-api-ap-ex" class="arch-seg" d="M 430 152 V 176" marker-end="url(#arch-arr)" />
+                    <path id="seg-api-ex-db" class="arch-seg" d="M 430 268 V 400" marker-end="url(#arch-arr)" />
+                    <path id="seg-api-db-ex" class="arch-seg arch-seg--return" d="M 430 400 V 268" marker-end="url(#arch-arr)" />
+                    <path id="seg-api-ex-ap" class="arch-seg arch-seg--return" d="M 410 268 V 152" marker-end="url(#arch-arr)" />
+                    <path id="seg-api-ap-b" class="arch-seg arch-seg--return" d="M 236 112 V 292 H 184" marker-end="url(#arch-arr)" />
+                    <path id="seg-auth-b-g" class="arch-seg" d="M 184 262 H 692 V 70 H 720" marker-end="url(#arch-arr)" />
+                    <path id="seg-auth-b-ex" class="arch-seg" d="M 184 300 H 248 V 222 H 260" marker-end="url(#arch-arr)" />
+                    <path id="seg-auth-ex-g" class="arch-seg arch-seg--return" d="M 600 222 H 692 V 70 H 720" marker-end="url(#arch-arr)" />
+                    <path id="seg-auth-ex-db" class="arch-seg" d="M 430 268 V 400" marker-end="url(#arch-arr)" />
+                    <path id="seg-mail-ex-smtp" class="arch-seg" d="M 600 244 H 720 V 158" marker-end="url(#arch-arr)" />
+                    <path id="seg-asst-ex-ver" class="arch-seg" d="M 600 260 H 720 V 250" marker-end="url(#arch-arr)" />
+                    <path id="seg-asst-ver-groq" class="arch-seg" d="M 844 288 V 346" marker-end="url(#arch-arr)" />
+                    <path id="seg-asst-groq-ver" class="arch-seg arch-seg--return" d="M 844 346 V 288" marker-end="url(#arch-arr)" />
+                    <path id="seg-asst-ver-ex" class="arch-seg arch-seg--return" d="M 720 268 H 600" marker-end="url(#arch-arr)" />
+                    <path id="seg-asst-ex-b" class="arch-seg arch-seg--return" d="M 260 222 H 184" marker-end="url(#arch-arr)" />
+                    <path id="seg-asst-b-ex" class="arch-seg" d="M 184 292 H 260" marker-end="url(#arch-arr)" />
+                  </g>
+                  <rect id="node-ec2" class="arch-zone" x="220" y="24" width="420" height="348" rx="8" />
+                  <text class="arch-zone-label" x="430" y="52" text-anchor="middle">EC2 · Ubuntu</text>
+                  <g id="node-browser" class="arch-node">
+                    <rect x="24" y="238" width="160" height="100" rx="8" />
+                    <text x="104" y="278" text-anchor="middle">Browser</text>
+                    <text class="arch-sub" x="104" y="308" text-anchor="middle">Vue 3 + Vuetify</text>
+                  </g>
+                  <g id="node-apache" class="arch-node">
+                    <rect x="260" y="64" width="340" height="88" rx="8" />
+                    <text x="430" y="104" text-anchor="middle">Apache</text>
+                    <text class="arch-sub" x="430" y="132" text-anchor="middle">Static Vue dist/</text>
+                  </g>
+                  <g id="node-express" class="arch-node">
+                    <rect x="260" y="176" width="340" height="92" rx="8" />
+                    <text x="430" y="216" text-anchor="middle">Express API</text>
+                    <text class="arch-sub" x="430" y="244" text-anchor="middle">:3024 · systemd</text>
+                  </g>
+                  <g id="node-mysql" class="arch-node">
+                    <rect x="310" y="400" width="280" height="80" rx="8" />
+                    <text x="450" y="436" text-anchor="middle">MySQL</text>
+                    <text class="arch-sub" x="450" y="464" text-anchor="middle">Sequelize</text>
+                  </g>
+                  <g id="node-google" class="arch-node">
+                    <rect x="720" y="36" width="248" height="68" rx="8" />
+                    <text x="844" y="76" text-anchor="middle">Google OAuth</text>
+                  </g>
+                  <g id="node-smtp" class="arch-node">
+                    <rect x="720" y="124" width="248" height="68" rx="8" />
+                    <text x="844" y="164" text-anchor="middle">SMTP</text>
+                  </g>
+                  <g id="node-vercel" class="arch-node arch-node--accent">
+                    <rect x="720" y="212" width="248" height="76" rx="8" />
+                    <text x="844" y="252" text-anchor="middle">Vercel assistant</text>
+                  </g>
+                  <g id="node-groq" class="arch-node">
+                    <rect x="720" y="312" width="248" height="68" rx="8" />
+                    <text x="844" y="352" text-anchor="middle">Groq Cloud</text>
+                  </g>
+                  <g class="arch-labels">
+                    <rect x="188" y="248" width="72" height="26" rx="4" fill="#fff" />
+                    <text x="196" y="266" class="arch-tag">HTTPS</text>
+                    <rect x="438" y="182" width="188" height="26" rx="4" fill="#fff" />
+                    <text x="446" y="200" class="arch-tag">ProxyPass /vehicle-t4</text>
+                    <rect x="438" y="332" width="48" height="26" rx="4" fill="#fff" />
+                    <text x="446" y="350" class="arch-tag">TCP</text>
+                  </g>
+                  <circle id="arch-packet" cx="184" cy="278" r="7" fill="#801328" opacity="0" />
+                </svg>
               </div>
-              <p class="arch-caption">CI: push to <strong>main</strong> runs tests, SSH-deploys frontend dist and backend bundle, then <strong>systemctl restart vehicle-t4-backend</strong>.</p>
+              <p class="arch-route-caption" data-arch-caption></p>
             </div>
-            <div class="slide-note">Presenter: Lorenzo Santinelli
-Groq key stays on Vercel only, per assistant README.
-GitHub Actions builds Vite with VUE_APP_CLIENT_ID secret.</div>
+            <div class="slide-note" data-step-note>Presenter: Lorenzo Santinelli</div>
             <div class="slide-footer">8 / 11</div>
-          </section>
-
-          <section class="slide" data-slide="9">
+          </section>          <section class="slide" data-slide="9">
             <header class="slide-header">
               <h2 class="slide-title">Why this architecture fits</h2>
             </header>
@@ -480,7 +491,8 @@ Thank Prof. North and the pilot users.</div>
         </div>
       </div>
     </div>
-    <p class="hint-keys">← → Space · F fullscreen · N presenter notes</p>
+    <p class="hint-keys">← → Space step slides · F fullscreen · N presenter notes</p>
+    <script src="./arch-diagram.js"></script>
     <script src="./deck.js"></script>
   </body>
 </html>
