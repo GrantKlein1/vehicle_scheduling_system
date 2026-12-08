@@ -47,22 +47,49 @@ async function boxFor(page, selector) {
   return loc.boundingBox();
 }
 
+async function pinAppBarForCapture(page) {
+  await page.addStyleTag({
+    content: `
+      .v-app-bar.menu-bar {
+        position: fixed !important;
+        top: 0 !important;
+        left: 0 !important;
+        right: 0 !important;
+        z-index: 2400 !important;
+      }
+    `,
+  });
+  await page.waitForTimeout(80);
+}
+
 async function alignListUnderAppBar(page) {
   await page.evaluate(() => {
-    const main =
-      document.querySelector(".v-main") ||
-      document.querySelector(".v-main__wrap") ||
-      document.documentElement;
     const bar = document.querySelector(".menu-bar, .v-app-bar");
     const listCard = document.querySelector(".reservation-list-card");
-    if (!main || !listCard) return;
-    const barBottom = bar?.getBoundingClientRect().bottom ?? 64;
-    const listTop = listCard.getBoundingClientRect().top;
-    const delta = listTop - barBottom;
-    if (main === document.documentElement) window.scrollBy(0, delta);
-    else main.scrollTop += delta;
+    if (!bar || !listCard) return;
+    const barH = bar.getBoundingClientRect().height || 64;
+    const listTop = listCard.getBoundingClientRect().top + window.scrollY;
+    const targetScroll = Math.max(0, listTop - barH - 2);
+    window.scrollTo(0, targetScroll);
   });
-  await page.waitForTimeout(250);
+  await page.waitForTimeout(320);
+  const metrics = await page.evaluate(() => {
+    const bar = document.querySelector(".menu-bar, .v-app-bar");
+    const listCard = document.querySelector(".reservation-list-card");
+    const h1 = document.querySelector(".reservations-view h1");
+    const filterCard = document.querySelector(".reservations-view .v-chip-group")?.closest(".v-card");
+    const barBottom = bar?.getBoundingClientRect().bottom ?? 0;
+    const listTop = listCard?.getBoundingClientRect().top ?? 0;
+    const h1Bottom = h1?.getBoundingClientRect().bottom ?? 0;
+    const filterBottom = filterCard?.getBoundingClientRect().bottom ?? 0;
+    return {
+      scrollY: window.scrollY,
+      gap: listTop - barBottom,
+      h1BelowBar: h1Bottom > barBottom + 1,
+      filterBelowBar: filterBottom > barBottom + 1,
+    };
+  });
+  console.log("Scroll metrics:", metrics);
 }
 
 async function ensureDeckPendingTrip() {
@@ -173,6 +200,7 @@ async function ensureDeckPendingTrip() {
 }
 
 async function saveClip03(page, ringHints) {
+  await pinAppBarForCapture(page);
   await alignListUnderAppBar(page);
   const filename = "slide-04-3.png";
   const ringSelector = '.reservations-view .v-col:nth-child(2) .v-chip:has-text("Pending")';

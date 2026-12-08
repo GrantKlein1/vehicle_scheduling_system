@@ -7,9 +7,12 @@ const deckUrl = `file://${path.join(__dirname, "index.html")}`;
 const outDir = path.join(__dirname, "preview");
 const shots = [
   { ms: 300, file: "transition-1-2-0300ms.png" },
-  { ms: 900, file: "transition-1-2-0900ms.png" },
-  { ms: 1500, file: "transition-1-2-1500ms.png" },
-  { ms: 2100, file: "transition-1-2-2100ms.png" },
+  { ms: 800, file: "transition-1-2-0800ms.png" },
+  { ms: 1200, file: "transition-1-2-1200ms.png" },
+  { ms: 1600, file: "transition-1-2-1600ms.png" },
+  { ms: 2000, file: "transition-1-2-2000ms.png" },
+  { ms: 2600, file: "transition-1-2-2600ms.png" },
+  { ms: 2900, file: "transition-1-2-complete.png" },
 ];
 
 const browser = await chromium.launch({ channel: "chrome" });
@@ -18,11 +21,7 @@ await page.goto(deckUrl);
 await page.waitForFunction(() => window.__deck && window.__deckTransition12);
 await page.evaluate(() => window.__deck.show(0));
 
-await page.evaluate(() => {
-  window.__deck.next();
-  window.__transitionCaptureStart = performance.now();
-});
-
+await page.evaluate(() => window.__deck.next());
 const t0 = Date.now();
 for (const shot of shots) {
   const wait = Math.max(0, shot.ms - (Date.now() - t0));
@@ -31,8 +30,13 @@ for (const shot of shots) {
     path: path.join(outDir, shot.file),
     type: "png",
   });
-  console.log("Wrote", shot.file);
+  const label = await page.evaluate(() => {
+    const active = document.querySelector(".slide.is-active");
+    const foot = active?.querySelector(".slide-footer")?.textContent?.trim() || "";
+    const title = active?.querySelector(".slide-title, h1")?.textContent?.trim() || "";
+    return { foot, title };
+  });
+  console.log("Wrote", shot.file, label);
 }
 
-await page.waitForTimeout(800);
 await browser.close();
