@@ -1,0 +1,475 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Vehicle Scheduling System — SE IV Project 4</title>
+    <link rel="stylesheet" href="./vendor/mdi/materialdesignicons.min.css" />
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <div id="viewport">
+      <div id="stage-wrap">
+        <div id="stage">
+          <section class="slide title-slide is-active" data-slide="1">
+            <div class="slide-body">
+              <p class="course">Software Engineering IV · Project 4</p>
+              <h1>Vehicle Scheduling System</h1>
+              <p class="project">Oklahoma Christian University</p>
+              <p class="team">
+                Jaxen Roden · Evan Krizer · Lorenzo Santinelli · Ana Vakanjac · Grant Klein
+              </p>
+              <p class="institution">Prof. David North</p>
+            </div>
+            <div class="slide-note">Presenter: Jaxen Roden
+Open with the product name and team.
+Mention this deck supports a live demo, not a feature tour.</div>
+            <div class="slide-footer" id="slide-counter">1 / 11</div>
+          </section>
+
+          <section class="slide" data-slide="2">
+            <header class="slide-header">
+              <h2 class="slide-title">Problem statement</h2>
+            </header>
+            <div class="slide-body lines-3">
+              <p>OC departments share a small fleet across campus areas.</p>
+              <p>Paper and email make conflicts hard to spot and approve.</p>
+              <p>We need one place to request, approve, and maintain vehicles.</p>
+            </div>
+            <div class="slide-note">Presenter: Evan Krizer
+Audience: staff who already reserve vehicles.
+Tie each line to a pain you heard in interviews or pilot use.</div>
+            <div class="slide-footer">2 / 11</div>
+          </section>
+
+          <section class="slide" data-slide="3">
+            <header class="slide-header">
+              <h2 class="slide-title">What we built</h2>
+            </header>
+            <div class="slide-body">
+              <ul class="bullets bullets--features">
+                <li>
+                  <span class="feature-icon mdi mdi-google"></span>
+                  Google sign-in with OC @eagles.oc.edu accounts and sessions
+                </li>
+                <li>
+                  <span class="feature-icon mdi mdi-car"></span>
+                  Vehicle catalog with status, mileage, and service logs
+                </li>
+                <li>
+                  <span class="feature-icon mdi mdi-card-account-details"></span>
+                  Driver roster with category approval and expiry
+                </li>
+                <li>
+                  <span class="feature-icon mdi mdi-map-marker"></span>
+                  Destination list; requestors can add names for trips
+                </li>
+                <li>
+                  <span class="feature-icon mdi mdi-domain"></span>
+                  Area catalog and area admin assignment (system admin)
+                </li>
+                <li>
+                  <span class="feature-icon mdi mdi-calendar-clock"></span>
+                  Reservations with conflict checks and admin approval
+                </li>
+                <li>
+                  <span class="feature-icon mdi mdi-email-outline"></span>
+                  SMTP email on submit, approve, deny, and cancel
+                </li>
+                <li>
+                  <span class="feature-icon mdi mdi-robot-outline"></span>
+                  AI assistant: read fleet data and draft reservations
+                </li>
+              </ul>
+            </div>
+            <div class="slide-note">Presenter: Lorenzo Santinelli
+Walk the list top to bottom in ~90 seconds.
+Point listeners to MenuBar items they will see in the demo.</div>
+            <div class="slide-footer">3 / 11</div>
+          </section>
+
+          <section class="slide" data-slide="4">
+            <header class="slide-header">
+              <h2 class="slide-title">Requestor: reserve a vehicle</h2>
+            </header>
+            <div class="slide-body">
+              <div class="flow-row">
+                <div>
+                  <div class="mock-shell">
+                    <div class="mock-bar">
+                      <span>Vehicle</span>
+                      <span class="is-active">Reservation</span>
+                      <span>Management</span>
+                    </div>
+                    <div class="mock-content">
+                      <p class="mock-h">My Reservations</p>
+                      <span class="mock-btn">Add Reservation</span>
+                      <div class="mock-list-item">No trips yet — status filters</div>
+                    </div>
+                  </div>
+                  <p class="flow-caption">1 · Open Reservation</p>
+                </div>
+                <div>
+                  <div class="mock-shell">
+                    <div class="mock-bar"><span class="is-active">Reservation</span></div>
+                    <div class="mock-content">
+                      <p class="mock-h">Request Vehicle</p>
+                      <div class="mock-field"><strong>Vehicles *</strong>Select available units</div>
+                      <div class="mock-field"><strong>Destination *</strong>Edmond campus</div>
+                      <div class="mock-field"><strong>Start / End *</strong>Date and time</div>
+                      <div class="mock-field"><strong>Driver Name</strong>Optional</div>
+                      <span class="mock-btn">Submit Request</span>
+                    </div>
+                  </div>
+                  <p class="flow-caption">2 · Request Vehicle dialog</p>
+                </div>
+                <div>
+                  <div class="mock-shell">
+                    <div class="mock-bar"><span class="is-active">Reservation</span></div>
+                    <div class="mock-content">
+                      <div class="mock-list-item is-selected">
+                        2024 Ford Transit · Athletics
+                        <span class="mock-chip mock-chip--pending">Pending</span>
+                      </div>
+                      <p class="mock-h" style="margin-top: 12px">Trip details</p>
+                      <p style="font-size: 10px; margin: 0">Destination, driver, purpose, notes</p>
+                    </div>
+                  </div>
+                  <p class="flow-caption">3 · Pending + submit email</p>
+                </div>
+              </div>
+            </div>
+            <div class="slide-note">Presenter: Ana Vakanjac
+Show Add Reservation and Submit Request button labels live.
+Mention emails to requestor and administrators on submit.</div>
+            <div class="slide-footer">4 / 11</div>
+          </section>
+
+          <section class="slide" data-slide="5">
+            <header class="slide-header">
+              <h2 class="slide-title">Admin: approve a reservation</h2>
+            </header>
+            <div class="slide-body">
+              <div class="flow-row">
+                <div>
+                  <div class="mock-shell">
+                    <div class="mock-bar">
+                      <span>Vehicle</span>
+                      <span class="is-active">Management</span>
+                    </div>
+                    <div class="mock-content">
+                      <div class="mock-tabs">
+                        <span class="on">Pending Approvals</span>
+                        <span>Weekly Calendar</span>
+                      </div>
+                      <p class="mock-h">Soonest pending trips</p>
+                      <div class="mock-list-item">
+                        #42 <span class="mock-chip mock-chip--pending">Pending</span>
+                      </div>
+                    </div>
+                  </div>
+                  <p class="flow-caption">1 · Management → Pending</p>
+                </div>
+                <div>
+                  <div class="mock-shell">
+                    <div class="mock-bar"><span class="is-active">Management</span></div>
+                    <div class="mock-content">
+                      <p class="mock-h">Reservation #42</p>
+                      <p style="font-size: 10px">Requestor, area, vehicles, driver</p>
+                      <span class="mock-btn" style="margin-right: 6px">Approve</span>
+                      <span class="mock-btn mock-btn--text">Deny</span>
+                    </div>
+                  </div>
+                  <p class="flow-caption">2 · Review trip details</p>
+                </div>
+                <div>
+                  <div class="mock-shell">
+                    <div class="mock-bar"><span class="is-active">Management</span></div>
+                    <div class="mock-content">
+                      <div class="mock-list-item is-selected">
+                        #42 Approved
+                        <span class="mock-chip mock-chip--approved">Approved</span>
+                      </div>
+                      <p style="font-size: 10px; margin: 8px 0 0">
+                        Email to requestor and driver when listed
+                      </p>
+                    </div>
+                  </div>
+                  <p class="flow-caption">3 · Approved + email</p>
+                </div>
+              </div>
+            </div>
+            <div class="slide-note">Presenter: Grant Klein
+Area Admin sees one area; System Admin sees the fleet.
+Optional: Reassign vehicles before Approve on the same tab.</div>
+            <div class="slide-footer">5 / 11</div>
+          </section>
+
+          <section class="slide" data-slide="6">
+            <header class="slide-header">
+              <h2 class="slide-title">After the trip: status and maintenance</h2>
+              <p class="slide-subtitle">No “return vehicle” screen — statuses advance in the API</p>
+            </header>
+            <div class="slide-body">
+              <p class="flow-note">
+                Trips move approved → in progress → completed on schedule refresh. Requestors can
+                Request service; Maintenance sets vehicles back to Available.
+              </p>
+              <div class="flow-row">
+                <div>
+                  <div class="mock-shell">
+                    <div class="mock-bar"><span class="is-active">Reservation</span></div>
+                    <div class="mock-content">
+                      <div class="mock-list-item">
+                        Active window
+                        <span class="mock-chip mock-chip--progress">In Progress</span>
+                      </div>
+                      <span class="mock-btn mock-btn--text" style="font-size: 9px">Request service</span>
+                    </div>
+                  </div>
+                  <p class="flow-caption">1 · Trip in progress</p>
+                </div>
+                <div>
+                  <div class="mock-shell">
+                    <div class="mock-bar"><span class="is-active">Reservation</span></div>
+                    <div class="mock-content">
+                      <div class="mock-list-item">
+                        After end time
+                        <span class="mock-chip mock-chip--completed">Completed</span>
+                      </div>
+                    </div>
+                  </div>
+                  <p class="flow-caption">2 · Auto-completed</p>
+                </div>
+                <div>
+                  <div class="mock-shell">
+                    <div class="mock-bar"><span class="is-active">Management</span></div>
+                    <div class="mock-content">
+                      <div class="mock-tabs"><span>Pending</span><span class="on">Maintenance</span></div>
+                      <p class="mock-h">Vehicle status</p>
+                      <div class="mock-field"><strong>Status</strong>Available</div>
+                      <span class="mock-btn">Log service</span>
+                    </div>
+                  </div>
+                  <p class="flow-caption">3 · Maintenance tab</p>
+                </div>
+              </div>
+            </div>
+            <div class="slide-note">Presenter: Jaxen Roden
+Say clearly we do not have a renter check-in UI.
+Demo Request service or close a service request if time allows.</div>
+            <div class="slide-footer">6 / 11</div>
+          </section>
+
+          <section class="slide" data-slide="7">
+            <header class="slide-header">
+              <h2 class="slide-title">Screen hierarchy</h2>
+              <p class="slide-subtitle">Routes and MenuBar (role-filtered)</p>
+            </header>
+            <div class="slide-body hierarchy-wrap">
+              <svg viewBox="0 0 1200 700" role="img" aria-label="Navigation tree">
+                <defs>
+                  <style>
+                    .t { font: 700 22px Inter, sans-serif; fill: #1c1b1f; }
+                    .n { font: 400 18px Inter, sans-serif; fill: #775656; }
+                    .box { fill: #f7f3f4; stroke: #857373; stroke-width: 1.5; rx: 8; }
+                    .box-p { fill: #ffdad9; stroke: #801328; stroke-width: 2; }
+                    .line { stroke: #857373; stroke-width: 2; fill: none; }
+                  </style>
+                </defs>
+                <rect class="box-p" x="480" y="20" width="240" height="52" />
+                <text class="t" x="600" y="55" text-anchor="middle">/login</text>
+                <line class="line" x1="600" y1="72" x2="600" y2="110" />
+                <rect class="box" x="470" y="110" width="260" height="52" />
+                <text class="t" x="600" y="145" text-anchor="middle">Home / → role home</text>
+                <line class="line" x1="600" y1="162" x2="600" y2="200" />
+                <line class="line" x1="120" y1="200" x2="1080" y2="200" />
+                <line class="line" x1="120" y1="200" x2="120" y2="230" />
+                <rect class="box" x="20" y="230" width="200" height="44" />
+                <text class="n" x="120" y="258" text-anchor="middle">/vehicle · Vehicle</text>
+                <line class="line" x1="280" y1="200" x2="280" y2="230" />
+                <rect class="box" x="180" y="230" width="200" height="44" />
+                <text class="n" x="280" y="258" text-anchor="middle">/destination</text>
+                <line class="line" x1="440" y1="200" x2="440" y2="230" />
+                <rect class="box" x="340" y="230" width="200" height="44" />
+                <text class="n" x="440" y="258" text-anchor="middle">/driver · Driver</text>
+                <line class="line" x1="600" y1="200" x2="600" y2="230" />
+                <rect class="box" x="500" y="230" width="200" height="44" />
+                <text class="n" x="600" y="258" text-anchor="middle">/area · Area</text>
+                <text class="n" x="600" y="290" text-anchor="middle" font-size="14">(system admin)</text>
+                <line class="line" x1="760" y1="200" x2="760" y2="230" />
+                <rect class="box-p" x="660" y="230" width="200" height="44" />
+                <text class="n" x="760" y="258" text-anchor="middle">/reservations</text>
+                <line class="line" x1="920" y1="200" x2="920" y2="230" />
+                <rect class="box-p" x="820" y="230" width="200" height="44" />
+                <text class="n" x="920" y="258" text-anchor="middle">/management</text>
+                <line class="line" x1="920" y1="274" x2="920" y2="310" />
+                <line class="line" x1="800" y1="310" x2="1040" y2="310" />
+                <rect class="box" x="760" y="320" width="160" height="40" />
+                <text class="n" x="840" y="346" text-anchor="middle" font-size="15">Pending Approvals</text>
+                <rect class="box" x="940" y="320" width="160" height="40" />
+                <text class="n" x="1020" y="346" text-anchor="middle" font-size="15">Weekly Calendar</text>
+                <rect class="box" x="850" y="380" width="140" height="40" />
+                <text class="n" x="920" y="406" text-anchor="middle" font-size="15">Maintenance</text>
+                <text class="n" x="80" y="460">Requestor home → Reservation</text>
+                <text class="n" x="80" y="492">Admin / Maintenance home → Management</text>
+                <text class="n" x="80" y="524">/admin redirects to Management</text>
+                <text class="n" x="80" y="556">Assistant: app bar robot icon drawer</text>
+              </svg>
+            </div>
+            <div class="slide-note">Presenter: Evan Krizer
+Emphasize MenuBar hides items per role.
+Requestor lands on Reservation; admins land on Management.</div>
+            <div class="slide-footer">7 / 11</div>
+          </section>
+
+          <section class="slide arch-slide" data-slide="8">
+            <header class="slide-header">
+              <h2 class="slide-title">Deployment architecture</h2>
+            </header>
+            <div class="slide-body">
+              <svg viewBox="0 0 1500 760" role="img">
+                <defs>
+                  <style>
+                    .a-t { font: 700 20px Inter, sans-serif; fill: #1c1b1f; }
+                    .a-s { font: 400 16px Inter, sans-serif; fill: #775656; }
+                    .a-b { fill: #f9f9ff; stroke: #857373; stroke-width: 1.5; rx: 8; }
+                    .a-p { fill: #ffdad9; stroke: #801328; stroke-width: 2; rx: 8; }
+                    .a-l { stroke: #775656; stroke-width: 2; fill: none; marker-end: url(#arr); }
+                  </style>
+                  <marker id="arr" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+                    <polygon points="0 0, 8 3, 0 6" fill="#775656" />
+                  </marker>
+                </defs>
+                <rect class="a-b" x="40" y="120" width="200" height="100" />
+                <text class="a-t" x="140" y="155" text-anchor="middle">Browser</text>
+                <text class="a-s" x="140" y="185" text-anchor="middle">Vue 3 + Vuetify</text>
+                <rect class="a-p" x="320" y="40" width="360" height="280" />
+                <text class="a-t" x="500" y="75" text-anchor="middle">EC2 · Ubuntu</text>
+                <text class="a-s" x="500" y="105" text-anchor="middle">Apache: static frontend (SSH deploy)</text>
+                <rect class="a-b" x="350" y="130" width="140" height="70" />
+                <text class="a-s" x="420" y="162" text-anchor="middle">Built dist/</text>
+                <rect class="a-b" x="510" y="130" width="150" height="70" />
+                <text class="a-s" x="585" y="155" text-anchor="middle">Express API</text>
+                <text class="a-s" x="585" y="178" text-anchor="middle">PORT 3024</text>
+                <text class="a-s" x="500" y="235" text-anchor="middle">systemd vehicle-t4-backend</text>
+                <text class="a-s" x="500" y="260" text-anchor="middle">ProxyPass /vehicle-t4</text>
+                <rect class="a-b" x="780" y="140" width="160" height="80" />
+                <text class="a-t" x="860" y="175" text-anchor="middle">MySQL</text>
+                <text class="a-s" x="860" y="200" text-anchor="middle">Sequelize</text>
+                <rect class="a-b" x="320" y="360" width="200" height="80" />
+                <text class="a-t" x="420" y="395" text-anchor="middle">Google</text>
+                <text class="a-s" x="420" y="420" text-anchor="middle">OAuth ID token</text>
+                <rect class="a-b" x="560" y="360" width="200" height="80" />
+                <text class="a-t" x="660" y="395" text-anchor="middle">SMTP</text>
+                <text class="a-s" x="660" y="420" text-anchor="middle">Reservation emails</text>
+                <rect class="a-p" x="1020" y="100" width="220" height="100" />
+                <text class="a-t" x="1130" y="135" text-anchor="middle">Vercel</text>
+                <text class="a-s" x="1130" y="165" text-anchor="middle">assistant/ service</text>
+                <rect class="a-b" x="1020" y="280" width="220" height="80" />
+                <text class="a-t" x="1130" y="315" text-anchor="middle">Groq Cloud</text>
+                <text class="a-s" x="1130" y="340" text-anchor="middle">Tool-calling model</text>
+                <line class="a-l" x1="240" y1="170" x2="320" y2="170" />
+                <text class="a-s" x="270" y="158" text-anchor="middle">HTTPS</text>
+                <line class="a-l" x1="240" y1="200" x2="350" y2="400" />
+                <text class="a-s" x="250" y="310">HTTPS /vehicle-t4</text>
+                <line class="a-l" x1="660" y1="200" x2="780" y2="180" />
+                <text class="a-s" x="720" y="175">TCP</text>
+                <line class="a-l" x1="585" y1="200" x2="1130" y2="200" />
+                <text class="a-s" x="860" y="190">HTTPS HMAC POST /api/chat</text>
+                <line class="a-l" x1="1130" y1="200" x2="1130" y2="280" />
+                <text class="a-s" x="1150" y="245">HTTPS</text>
+                <line class="a-l" x1="1020" y1="150" x2="660" y2="165" />
+                <text class="a-s" x="820" y="120">Tool calls Bearer → API</text>
+                <text class="a-s" x="40" y="520">CI: push to main → tests → SSH deploy → systemctl restart</text>
+              </svg>
+            </div>
+            <div class="slide-note">Presenter: Lorenzo Santinelli
+Groq key stays on Vercel only, per assistant README.
+GitHub Actions builds Vite with VUE_APP_CLIENT_ID secret.</div>
+            <div class="slide-footer">8 / 11</div>
+          </section>
+
+          <section class="slide" data-slide="9">
+            <header class="slide-header">
+              <h2 class="slide-title">Why this architecture fits</h2>
+            </header>
+            <div class="slide-body">
+              <ul class="bullets">
+                <li>Express enforces the same roles as the UI on every route.</li>
+                <li>Assistant on Vercel only drafts; POST /reservations creates bookings.</li>
+                <li>One EC2 host serves static Vue and API behind Apache.</li>
+              </ul>
+            </div>
+            <div class="slide-note">Presenter: Ana Vakanjac
+Give one sentence per bullet with a real permission example.
+Maintenance cannot open Reservation per router guard.</div>
+            <div class="slide-footer">9 / 11</div>
+          </section>
+
+          <section class="slide" data-slide="10">
+            <header class="slide-header">
+              <h2 class="slide-title">Live demo plan (~20 min)</h2>
+            </header>
+            <div class="slide-body demo-cols">
+              <div>
+                <p class="demo-role"><span class="mdi mdi-account"></span> Requestor</p>
+                <ol class="bullets bullets--tight">
+                  <li>Sign in with OC Google on /login</li>
+                  <li>Add Reservation → Submit Request</li>
+                  <li>Optional: Request service after approval</li>
+                </ol>
+                <p class="demo-role" style="margin-top: 28px">
+                  <span class="mdi mdi-wrench"></span> Maintenance
+                </p>
+                <ol class="bullets bullets--tight">
+                  <li>Management → Maintenance tab</li>
+                  <li>Update status or close service request</li>
+                </ol>
+              </div>
+              <div>
+                <p class="demo-role"><span class="mdi mdi-shield-account"></span> Area / System Admin</p>
+                <ol class="bullets bullets--tight">
+                  <li>Pending Approvals → Approve</li>
+                  <li>Weekly Calendar for the trip window</li>
+                </ol>
+                <p class="demo-role" style="margin-top: 28px">
+                  <span class="mdi mdi-robot-outline"></span> Any signed-in role
+                </p>
+                <ol class="bullets bullets--tight">
+                  <li>Open assistant drawer from app bar</li>
+                  <li>Confirm draft → API creates reservation</li>
+                </ol>
+              </div>
+            </div>
+            <div class="slide-note">Presenter: Grant Klein
+Assign speakers before you start the clock.
+Keep this slide visible while handing off accounts.</div>
+            <div class="slide-footer">10 / 11</div>
+          </section>
+
+          <section class="slide" data-slide="11">
+            <header class="slide-header">
+              <h2 class="slide-title">Lessons learned</h2>
+            </header>
+            <div class="slide-body">
+              <ul class="bullets bullets--tight">
+                <li>Feature specs in features/ kept API and Vue aligned.</li>
+                <li>Jest API tests in CI blocked regressions before deploy.</li>
+                <li>SSH + systemd gave a repeatable main-branch deploy.</li>
+                <li>Assistant tool tokens cannot approve or cancel reservations.</li>
+              </ul>
+              <p class="questions-line">Questions?</p>
+            </div>
+            <div class="slide-note">Presenter: Jaxen Roden
+Invite questions about roles, emails, or maintenance workflow.
+Thank Prof. North and the pilot users.</div>
+            <div class="slide-footer">11 / 11</div>
+          </section>
+        </div>
+      </div>
+    </div>
+    <p class="hint-keys">← → Space · F fullscreen · N presenter notes</p>
+    <script src="./deck.js"></script>
+  </body>
+</html>
