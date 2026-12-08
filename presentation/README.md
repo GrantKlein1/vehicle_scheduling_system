@@ -23,6 +23,10 @@ The URL hash (`#3`) remembers the current slide on reload.
 
 Press **N** on the main window. The presenter pane shows speaker notes embedded in each slide, the next slide title, and elapsed time. Advance slides on the main window only; the presenter view follows via `postMessage`.
 
+## Slide order (12)
+
+1. Title · 2. Problem · 3. What we built · 4–6. Requestor / admin / maintenance flows · 7. Screen hierarchy · 8. Deployment architecture (stepped) · 9. Why this architecture fits · 10. Lessons learned · 11. Questions · 12. Live demo plan (reference for presenters; last slide after Q&amp;A).
+
 ## Files
 
 - `index.html` — slide markup and diagrams
