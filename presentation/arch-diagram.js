@@ -108,7 +108,9 @@
       if (seg.return) pathEl.classList.add("is-return");
 
       const length = pathEl.getTotalLength();
-      const duration = Math.max(520, Math.min(1200, length * 2.2));
+      const PACKET_DURATION_SCALE = 1 / 0.7;
+      const duration =
+        Math.max(520, Math.min(1200, length * 2.2)) * PACKET_DURATION_SCALE;
       dot.style.opacity = "1";
 
       await new Promise((resolve) => {

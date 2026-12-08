@@ -14,8 +14,17 @@ const AREA_ADMIN = "athletics.admin@eagles.oc.edu";
 const MAINTENANCE = "maint@eagles.oc.edu";
 
 const VIEWPORT = { width: 1440, height: 810 };
+const ONLY_SLIDE_4 = process.argv.includes("--only=4");
+
+const DECK_DRIVER_NAME = "Marcus Reed";
+const DECK_DRIVER_EMAIL = "marcus.reed@eagles.oc.edu";
 
 const ringHints = {};
+
+const ringHintsPath = path.join(__dirname, "ring-hints.json");
+if (ONLY_SLIDE_4 && fs.existsSync(ringHintsPath)) {
+  Object.assign(ringHints, JSON.parse(fs.readFileSync(ringHintsPath, "utf8")));
+}
 
 if (!fs.existsSync(screensDir)) {
   fs.mkdirSync(screensDir, { recursive: true });
@@ -157,6 +166,23 @@ function formatLocalDateTime(date) {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
+async function fillDriverInDialog(dialog, page) {
+  const driverName = dialog.getByRole("combobox", { name: "Driver Name" });
+  await driverName.click();
+  await driverName.fill(DECK_DRIVER_NAME);
+  const option = page.getByRole("option", { name: DECK_DRIVER_NAME, exact: true });
+  if (await option.count()) {
+    await option.click();
+  } else {
+    await driverName.press("Tab");
+  }
+  await page.waitForTimeout(250);
+  const driverEmail = dialog.getByLabel("Driver Email");
+  if ((await driverEmail.inputValue()).trim() === "") {
+    await driverEmail.fill(DECK_DRIVER_EMAIL);
+  }
+}
+
 const browser = await chromium.launch({ channel: "chrome" });
 const context = await browser.newContext({
   viewport: VIEWPORT,
@@ -198,6 +224,7 @@ try {
   await dialog.getByLabel("Passengers").fill("4");
   const purpose = `Presentation deck demo ${Date.now()}`;
   await dialog.getByLabel("Purpose of Trip").fill(purpose);
+  await fillDriverInDialog(dialog, page);
   await page.waitForTimeout(300);
   await saveClip(page, "slide-04-2.png", [".v-overlay--active .v-card"], {
     includeBar: false,
@@ -239,6 +266,9 @@ try {
     }
   );
 
+  if (ONLY_SLIDE_4) {
+    console.log("Slide 4 capture only; skipping slides 5–6.");
+  } else {
   await openAuthenticated(page, admin, "/management");
   await page.getByRole("tab", { name: "Pending Approvals" }).click();
   await page.waitForTimeout(700);
@@ -324,6 +354,7 @@ try {
     maxHeight: 700,
     ringSelector: '.v-tab:has-text("Maintenance")',
   });
+  }
 } finally {
   await browser.close();
 }
@@ -339,17 +370,19 @@ console.log("Ring hints:", JSON.stringify(ringHints, null, 2));
 
 const indexPath = path.join(__dirname, "index.html");
 let indexHtml = fs.readFileSync(indexPath, "utf8");
-const ringOrder = [
-  "slide-04-1.png",
-  "slide-04-2.png",
-  "slide-04-3.png",
-  "slide-05-1.png",
-  "slide-05-2.png",
-  "slide-05-3.png",
-  "slide-06-1.png",
-  "slide-06-2.png",
-  "slide-06-3.png",
-];
+const ringOrder = ONLY_SLIDE_4
+  ? ["slide-04-1.png", "slide-04-2.png", "slide-04-3.png"]
+  : [
+      "slide-04-1.png",
+      "slide-04-2.png",
+      "slide-04-3.png",
+      "slide-05-1.png",
+      "slide-05-2.png",
+      "slide-05-3.png",
+      "slide-06-1.png",
+      "slide-06-2.png",
+      "slide-06-3.png",
+    ];
 for (const file of ringOrder) {
   const ring = ringHints[file];
   if (!ring) continue;
