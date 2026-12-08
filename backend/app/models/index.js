@@ -17,6 +17,8 @@ import mileageLogModel from "./mileageLog.model.js";
 import serviceLogModel from "./serviceLog.model.js";
 import reservationModel from "./reservation.model.js";
 import reservationVehicleModel from "./reservationVehicle.model.js";
+import reservationDriverModel from "./reservationDriver.model.js";
+import serviceRequestModel from "./serviceRequest.model.js";
 import emailModel from "./email.model.js";
 
 const db = {};
@@ -32,6 +34,8 @@ db.mileageLog = mileageLogModel(sequelize, Sequelize);
 db.serviceLog = serviceLogModel(sequelize, Sequelize);
 db.reservation = reservationModel(sequelize, Sequelize);
 db.reservationVehicle = reservationVehicleModel(sequelize, Sequelize);
+db.reservationDriver = reservationDriverModel(sequelize, Sequelize);
+db.serviceRequest = serviceRequestModel(sequelize, Sequelize);
 db.email = emailModel(sequelize, Sequelize);
 
 db.user.hasMany(db.session, { foreignKey: "userId", onDelete: "CASCADE" });
@@ -55,6 +59,30 @@ db.vehicle.hasMany(db.reservationVehicle, {
   onDelete: "RESTRICT",
 });
 db.reservationVehicle.belongsTo(db.vehicle, { foreignKey: "vehicleId" });
+
+db.reservation.hasMany(db.reservationDriver, {
+  foreignKey: "reservationId",
+  as: "assignedDrivers",
+  onDelete: "CASCADE",
+});
+db.reservationDriver.belongsTo(db.reservation, { foreignKey: "reservationId" });
+db.driver.hasMany(db.reservationDriver, {
+  foreignKey: "driverId",
+  onDelete: "SET NULL",
+});
+db.reservationDriver.belongsTo(db.driver, { foreignKey: "driverId" });
+
+db.reservation.hasMany(db.serviceRequest, { foreignKey: "reservationId", onDelete: "CASCADE" });
+db.serviceRequest.belongsTo(db.reservation, { foreignKey: "reservationId" });
+db.vehicle.hasMany(db.serviceRequest, {
+  foreignKey: "vehicleId",
+  as: "serviceRequests",
+  onDelete: "CASCADE",
+});
+db.serviceRequest.belongsTo(db.vehicle, { foreignKey: "vehicleId", as: "vehicle" });
+db.user.hasMany(db.serviceRequest, { foreignKey: "requestorId", onDelete: "CASCADE" });
+db.serviceRequest.belongsTo(db.user, { foreignKey: "requestorId", as: "requestor" });
+db.serviceRequest.belongsTo(db.user, { foreignKey: "closedById", as: "closedBy" });
 
 db.reservation.hasMany(db.email, { foreignKey: "reservationId", onDelete: "CASCADE" });
 db.email.belongsTo(db.reservation, { foreignKey: "reservationId" });
@@ -99,24 +127,7 @@ db.vehicle.hasMany(db.serviceLog, {
 });
 db.serviceLog.belongsTo(db.vehicle, { foreignKey: "vehicleId" });
 
-const SEEDED_ROLE_USERS = [
-  {
-    email: "admin@eagles.oc.edu",
-    fName: "Admin",
-    lName: "User",
-    role: ROLES.SYSTEM_ADMIN,
-    googleSub: null,
-    areaId: null,
-  },
-  {
-    email: "maint@eagles.oc.edu",
-    fName: "Maintenance",
-    lName: "User",
-    role: ROLES.MAINTENANCE,
-    googleSub: null,
-    areaId: null,
-  },
-];
+const REMOVED_SEEDED_USERS = ["admin@eagles.oc.edu", "maint@eagles.oc.edu"];
 
 db.seedAreas = async () => {
   for (const name of SEEDED_AREAS) {
@@ -127,13 +138,28 @@ db.seedAreas = async () => {
   }
 };
 
-db.seedRoleUsers = async () => {
-  for (const seed of SEEDED_ROLE_USERS) {
-    const existing = await db.user.findOne({ where: { email: seed.email } });
-    if (!existing) {
-      await db.user.create(seed);
+db.removeSeededRoleUsers = async () => {
+  const users = await db.user.findAll({
+    where: { email: { [Sequelize.Op.in]: REMOVED_SEEDED_USERS } },
+  });
+
+  let removed = 0;
+  for (const user of users) {
+    if (user.role === ROLES.SYSTEM_ADMIN || user.role === ROLES.LEGACY_ADMIN) {
+      const adminCount = await db.user.count({
+        where: { role: { [Sequelize.Op.in]: [ROLES.SYSTEM_ADMIN, ROLES.LEGACY_ADMIN] } },
+      });
+      if (adminCount <= 1) {
+        logger.info(`Left ${user.email} in place because they are the only system admin.`);
+        continue;
+      }
     }
+
+    await db.serviceRequest.update({ closedById: null }, { where: { closedById: user.id } });
+    await user.destroy();
+    removed += 1;
   }
+  return removed;
 };
 
 function tableNameList(tables) {
@@ -173,6 +199,51 @@ db.backfillVehicleStatuses = async () => {
   );
 };
 
+db.backfillServiceRequestColumns = async () => {
+  const queryInterface = db.sequelize.getQueryInterface();
+  const tables = tableNameList(await queryInterface.showAllTables());
+  if (!tables.includes("service_requests")) {
+    return;
+  }
+
+  const columns = await queryInterface.describeTable("service_requests");
+  const columnNames = Object.keys(columns).map((name) => name.toLowerCase());
+  if (!columnNames.includes("status")) {
+    await queryInterface.addColumn("service_requests", "status", {
+      type: Sequelize.STRING(20),
+      allowNull: false,
+      defaultValue: "open",
+    });
+  }
+  if (!columnNames.includes("notes")) {
+    await queryInterface.addColumn("service_requests", "notes", {
+      type: Sequelize.TEXT,
+      allowNull: true,
+    });
+  }
+  if (!columnNames.includes("closedat")) {
+    await queryInterface.addColumn("service_requests", "closedAt", {
+      type: Sequelize.DATE,
+      allowNull: true,
+    });
+  }
+  if (!columnNames.includes("closedbyid")) {
+    await queryInterface.addColumn("service_requests", "closedById", {
+      type: Sequelize.INTEGER,
+      allowNull: true,
+    });
+  }
+
+  await db.serviceRequest.update(
+    { status: "open" },
+    {
+      where: {
+        [Sequelize.Op.or]: [{ status: null }, { status: "" }],
+      },
+    }
+  );
+};
+
 db.ensureAdminTypeSchema = () => ensureAdminTypeSchema(db.sequelize);
 
 db.migrateLegacyAdmins = async () => {
@@ -191,13 +262,13 @@ db.clearStrayAreaAssignments = async () => {
   return count;
 };
 
-/** Schema, legacy admin rewrite, area placeholders, then role seed. */
+/** Schema, legacy admin rewrite, area placeholders, then removal of placeholder users. */
 db.prepareAdminTypes = async () => {
   await db.ensureAdminTypeSchema();
   await db.migrateLegacyAdmins();
   await db.clearStrayAreaAssignments();
   await db.seedAreas();
-  await db.seedRoleUsers();
+  await db.removeSeededRoleUsers();
 };
 
 export default db;

@@ -239,7 +239,15 @@ describe("Feature 2 — Vehicle Management", () => {
       expect(wrapper.find(".menu-bar__session").text()).toContain("Jane Doe");
       expect(wrapper.find(".menu-bar__signout").text()).toContain("Sign out");
       const labels = wrapper.findAll(".menu-bar__nav .menu-bar__item").map((item) => item.text());
-      expect(labels).toEqual(["Vehicle", "Destination", "Driver", "Area", "Reservation"]);
+      expect(labels).toEqual([
+        "Management",
+        "Users",
+        "Vehicle",
+        "Destination",
+        "Driver",
+        "Area",
+        "Reservation",
+      ]);
     });
 
     it("Maintenance sees their name and Sign out on the vehicle page", async () => {
@@ -267,6 +275,35 @@ describe("Feature 2 — Vehicle Management", () => {
 
       expect(wrapper.text()).not.toContain("Vehicle");
     });
+  });
+});
+describe("Feature 8 — Management MenuBar integration", () => {
+  beforeEach(() => {
+    localStorage.clear();
+    clearCurrentUser();
+  });
+
+  it("System admin sees Management nav item in MenuBar", async () => {
+    const { wrapper } = await mountApp("/", userWithRole("admin"));
+    expect(wrapper.find(".menu-bar__nav").text()).toContain("Management");
+  });
+
+  it("Area admin sees Management nav item in MenuBar", async () => {
+    const { wrapper } = await mountApp(
+      "/",
+      userWithRole("area_admin", { areaId: 5, areaName: "Athletics" })
+    );
+    expect(wrapper.find(".menu-bar__nav").text()).toContain("Management");
+  });
+
+  it("Maintenance sees Management nav item in MenuBar", async () => {
+    const { wrapper } = await mountApp("/", userWithRole("maintenance"));
+    expect(wrapper.find(".menu-bar__nav").text()).toContain("Management");
+  });
+
+  it("Requestor does not see Management nav item in MenuBar", async () => {
+    const { wrapper } = await mountApp("/", userWithRole("requestor"));
+    expect(wrapper.find(".menu-bar__nav").text()).not.toContain("Management");
   });
 });
 
@@ -381,6 +418,67 @@ describe("Feature 6 — Reservation Management", () => {
 
       expect(wrapper.find(".menu-bar__nav").text()).toContain("Reservation");
     });
+  });
+});
+
+describe("Feature 10 — User Management", () => {
+  beforeEach(() => {
+    localStorage.clear();
+    clearCurrentUser();
+    logout.mockReset();
+    logout.mockResolvedValue({ data: { message: "Signed out." } });
+  });
+
+  function navLabels(wrapper) {
+    return wrapper.findAll(".menu-bar__nav .menu-bar__item").map((item) => item.text().trim());
+  }
+
+  describe("US-10.5 — Open Users from the menu", () => {
+  it("System admin sees Users in the menu", async () => {
+    const { wrapper } = await mountApp("/", userWithRole("system_admin"));
+
+    expect(navLabels(wrapper)).toContain("Users");
+  });
+
+  it("Legacy admin sees Users in the menu", async () => {
+    const { wrapper } = await mountApp("/", userWithRole("admin"));
+
+    expect(navLabels(wrapper)).toContain("Users");
+  });
+  });
+
+  describe("US-10.6 — Area admins view and edit users", () => {
+  it("Area admin sees Users in the menu", async () => {
+    const { wrapper } = await mountApp(
+      "/",
+      userWithRole("area_admin", { areaId: 5, areaName: "Athletics" })
+    );
+
+    expect(navLabels(wrapper)).toContain("Users");
+    expect(navLabels(wrapper)[0]).toBe("Management");
+    expect(navLabels(wrapper)[1]).toBe("Users");
+  });
+  });
+
+  describe("US-10.4 — Restrict user maintenance to system admins", () => {
+
+  it("Requestor does not see Users in the menu", async () => {
+    const { wrapper } = await mountApp("/", userWithRole("requestor"));
+
+    expect(navLabels(wrapper)).not.toContain("Users");
+  });
+
+  it("Maintenance does not see Users in the menu", async () => {
+    const { wrapper } = await mountApp("/", userWithRole("maintenance"));
+
+    expect(navLabels(wrapper)).not.toContain("Users");
+  });
+
+  it("Signed-out menu does not show Users", async () => {
+    const { wrapper } = await mountApp("/login");
+
+    expect(navLabels(wrapper)).not.toContain("Users");
+  });
   });
 });
 

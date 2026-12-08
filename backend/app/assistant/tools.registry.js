@@ -1,14 +1,16 @@
 import { Op } from "sequelize";
 import db from "../models/index.js";
-import { isAnyAdmin, isSystemAdmin } from "../authorization/roles.js";
+import { isAnyAdmin, isAreaAdmin, isSystemAdmin } from "../authorization/roles.js";
 import { refreshDriverStatuses } from "../controllers/driver.controller.js";
 import { CATEGORIES } from "../controllers/vehicle.controller.js";
 import { VEHICLE_STATUSES } from "../models/vehicle.model.js";
 import { RESERVATION_STATUSES } from "../models/reservation.model.js";
+import { SERVICE_REQUEST_STATUSES } from "../models/serviceRequest.model.js";
 import {
   blockedVehicleIdSet,
   canSeeReservation,
   firstOverlapForVehicle,
+  refreshReservationStatuses,
   reservationScopeWhere,
   validateReservationInput,
   vehicleDisplayName,
@@ -22,6 +24,7 @@ import {
   toFleetVehicle,
   toMileageLog,
   toServiceLog,
+  toServiceRequestSummary,
   toReservationSummary,
 } from "./sanitize.js";
 
@@ -113,6 +116,33 @@ function parsePassengers(value) {
   return { value: number };
 }
 
+function parseOrder(value) {
+  if (value === undefined || value === null || value === "") {
+    return { value: "DESC" };
+  }
+  if (typeof value !== "string") {
+    return { error: "Order must be asc or desc." };
+  }
+  const normalized = value.trim().toLowerCase();
+  if (normalized === "asc") {
+    return { value: "ASC" };
+  }
+  if (normalized === "desc") {
+    return { value: "DESC" };
+  }
+  return { error: "Order must be asc or desc." };
+}
+
+function parseServiceRequestStatus(value) {
+  if (value === undefined || value === null || value === "") {
+    return { value: undefined };
+  }
+  if (!SERVICE_REQUEST_STATUSES.includes(value)) {
+    return { error: listMessage("Status", SERVICE_REQUEST_STATUSES) };
+  }
+  return { value };
+}
+
 function parseBound(value, label) {
   if (value === undefined || value === null || value === "") {
     return { value: undefined };
@@ -143,6 +173,8 @@ async function listReservations(user, args) {
     return fail(403, "You do not have access to this information.");
   }
 
+  await refreshReservationStatuses();
+
   const status = parseReservationStatus(args.status);
   if (status.error) {
     return fail(400, status.error);
@@ -161,6 +193,10 @@ async function listReservations(user, args) {
   const limit = parseLimit(args.limit);
   if (limit.error) {
     return fail(400, limit.error);
+  }
+  const sortOrder = parseOrder(args.order);
+  if (sortOrder.error) {
+    return fail(400, sortOrder.error);
   }
 
   const where = { ...scope };
@@ -181,8 +217,8 @@ async function listReservations(user, args) {
     where,
     include: requestorInclude,
     order: [
-      ["start", "DESC"],
-      ["id", "DESC"],
+      ["start", sortOrder.value],
+      ["id", sortOrder.value],
     ],
     limit: limit.value,
   });
@@ -194,6 +230,7 @@ async function getReservation(user, args) {
   if (id == null) {
     return fail(404, "Reservation not found.");
   }
+  await refreshReservationStatuses();
   const reservation = await db.reservation.findByPk(id, { include: requestorInclude });
   if (!reservation || !canSeeReservation(user, reservation)) {
     return fail(404, "Reservation not found.");
@@ -370,11 +407,87 @@ async function getVehicleRecord(_user, args) {
       ["id", "ASC"],
     ],
   });
+  const serviceRequests = await db.serviceRequest.findAll({
+    where: { vehicleId: vehicle.id },
+    include: [
+      { model: db.vehicle, as: "vehicle" },
+      { model: db.user, as: "requestor", attributes: ["id", "fName", "lName"] },
+      { model: db.user, as: "closedBy", attributes: ["id", "fName", "lName"] },
+    ],
+    order: [
+      ["createdAt", "DESC"],
+      ["id", "DESC"],
+    ],
+  });
   return ok({
     ...toFleetVehicle(vehicle),
     mileageLogs: mileageLogs.map(toMileageLog),
     serviceLogs: serviceLogs.map(toServiceLog),
+    serviceRequests: serviceRequests.map(toServiceRequestSummary),
   });
+}
+
+async function listServiceRequests(user, args) {
+  const status = parseServiceRequestStatus(args.status);
+  if (status.error) {
+    return fail(400, status.error);
+  }
+  const limit = parseLimit(args.limit);
+  if (limit.error) {
+    return fail(400, limit.error);
+  }
+
+  let vehicleIdFilter = undefined;
+  if (args.vehicleId !== undefined && args.vehicleId !== null && args.vehicleId !== "") {
+    const parsedId = integerId(args.vehicleId);
+    if (parsedId == null) {
+      return fail(400, "vehicleId must be a positive integer.");
+    }
+    vehicleIdFilter = parsedId;
+  }
+
+  const where = {};
+  if (status.value) {
+    where.status = status.value;
+  }
+  if (vehicleIdFilter != null) {
+    where.vehicleId = vehicleIdFilter;
+  }
+
+  const vehicleWhere = {};
+  if (isAreaAdmin(user)) {
+    vehicleWhere.areaAssigned = user.areaName;
+  } else if (typeof args.areaName === "string" && args.areaName.trim()) {
+    vehicleWhere.areaAssigned = args.areaName.trim();
+  }
+
+  const rows = await db.serviceRequest.findAll({
+    where,
+    include: [
+      {
+        model: db.vehicle,
+        as: "vehicle",
+        ...(Object.keys(vehicleWhere).length > 0 ? { where: vehicleWhere, required: true } : {}),
+      },
+      { model: db.user, as: "requestor", attributes: ["id", "fName", "lName"] },
+      { model: db.user, as: "closedBy", attributes: ["id", "fName", "lName"] },
+    ],
+    order: [
+      ["createdAt", "DESC"],
+      ["id", "DESC"],
+    ],
+  });
+
+  const sorted = [...rows].sort((a, b) => {
+    const aOpen = (a.status || "open") === "open";
+    const bOpen = (b.status || "open") === "open";
+    if (aOpen !== bOpen) {
+      return aOpen ? -1 : 1;
+    }
+    return 0;
+  });
+
+  return ok(sorted.slice(0, limit.value).map(toServiceRequestSummary));
 }
 
 async function listDrivers(user) {
@@ -504,7 +617,7 @@ export const TOOLS = [
   {
     name: "list_reservations",
     description:
-      "List reservations this caller can already open, newest start first. A requestor sees only their own rows, an area admin sees their area, and a system admin sees every area. Use this for existing trips, pending or upcoming trips, and who booked. Filter with status when they name one. Denied and cancelled rows are not upcoming. A pending row whose end is already past is still pending; say the trip time has passed.",
+      "List reservations this caller can already open. A requestor sees only their own rows, an area admin sees their area, and a system admin sees every area. Use this for existing trips, pending approvals, weekly schedules, and who booked. Pass order 'asc' for soonest-to-latest (matching the Management page pending queue and weekly schedule), or 'desc' (default) for newest first. Filter with status when they name one. Denied, cancelled, and completed rows are not upcoming; in_progress rows are currently underway. A pending request whose start time has passed is cancelled and is no longer pending.",
     parameters: objectSchema({
       status: {
         type: "string",
@@ -513,6 +626,11 @@ export const TOOLS = [
       },
       from: dateTimeProperty("Include reservations whose start is on or after this time."),
       to: dateTimeProperty("Include reservations whose start is on or before this time."),
+      order: {
+        type: "string",
+        enum: ["asc", "desc"],
+        description: "Sort order by start time: 'asc' (soonest first) or 'desc' (newest first, default).",
+      },
       limit: {
         type: "integer",
         minimum: 1,
@@ -539,7 +657,7 @@ export const TOOLS = [
   {
     name: "check_vehicle_availability",
     description:
-      "List vehicles free to book in a specific window. Omits vehicles that are in repair, out of service, or have a pending or approved reservation overlapping the window. A checked_out vehicle can still be free in that window. Denied and cancelled reservations do not block it. One blocked vehicle does not mean the whole category is unavailable. If passengers is set, a vehicle with fewer seats is not a match. Ask for the window when it is missing. Do not use this for a fleet count or a color, plate, or VIN question. This is the only vehicle list a requestor may see.",
+      "List vehicles free to book in a specific window. Omits vehicles that are in repair, out of service, or have a pending, approved, or in_progress reservation overlapping the window. A checked_out vehicle can still be free in that window. Denied, cancelled, and completed reservations do not block it. One blocked vehicle does not mean the whole category is unavailable. If passengers is set, a vehicle with fewer seats is not a match. Ask for the window when it is missing. Do not use this for a fleet count or a color, plate, or VIN question. This is the only vehicle list a requestor may see.",
     parameters: objectSchema(
       {
         start: dateTimeProperty("Window start, inclusive."),
@@ -563,7 +681,7 @@ export const TOOLS = [
   {
     name: "explain_vehicle_block",
     description:
-      "Explain why one vehicle, or a category with nothing free, is not free in a window. Returns repair or out-of-service status or the single overlapping pending or approved reservation. A status result is about that one vehicle. Check availability before saying every vehicle of the category is blocked. Does not list the fleet.",
+      "Explain why one vehicle, or a category with nothing free, is not free in a window. Returns repair or out-of-service status or the single overlapping pending, approved, or in_progress reservation. A status result is about that one vehicle. Check availability before saying every vehicle of the category is blocked. Does not list the fleet.",
     parameters: objectSchema(
       {
         start: dateTimeProperty("Window start, inclusive."),
@@ -602,7 +720,7 @@ export const TOOLS = [
   {
     name: "get_vehicle",
     description:
-      "Fetch one vehicle the caller can open on the vehicle screen, including its mileage log and service log. Use this for mileage, service, or one vehicle's full record.",
+      "Fetch one vehicle the caller can open on the vehicle or management screen, including its mileage log, service log, and service requests. Use this for mileage, service history, open service requests, or one vehicle's full record.",
     parameters: objectSchema(
       {
         id: { type: "integer", description: "Vehicle id from list_vehicles." },
@@ -611,6 +729,34 @@ export const TOOLS = [
     ),
     allowedRoles: ["area_admin", "maintenance", "system_admin"],
     handler: getVehicleRecord,
+  },
+  {
+    name: "list_service_requests",
+    description:
+      "List vehicle service requests shown on the Management page Maintenance tab, including request summary, details, status (open or closed), maintenance notes, vehicle name, areaAssigned, vehicleStatus, requestorName, and closure info. Maintenance and system admins see all areas; an area admin sees only vehicles assigned to their area.",
+    parameters: objectSchema({
+      status: {
+        type: "string",
+        enum: [...SERVICE_REQUEST_STATUSES],
+        description: "Keep only open or closed service requests.",
+      },
+      vehicleId: {
+        type: "integer",
+        description: "Keep only service requests for this vehicle id.",
+      },
+      areaName: {
+        type: "string",
+        description: "Optional area filter (ignored for area admins, who are always scoped to their own area).",
+      },
+      limit: {
+        type: "integer",
+        minimum: 1,
+        maximum: 50,
+        description: "Maximum number of rows. Defaults to 25. Values above 50 are treated as 50.",
+      },
+    }),
+    allowedRoles: ["area_admin", "maintenance", "system_admin"],
+    handler: listServiceRequests,
   },
   {
     name: "list_drivers",

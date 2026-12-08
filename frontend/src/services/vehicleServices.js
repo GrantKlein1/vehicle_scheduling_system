@@ -31,3 +31,7 @@ export function logService(vehicleId, entry) {
 export function updateServiceComment(vehicleId, serviceLogId, entry) {
   return apiClient.patch(`vehicle/vehicles/${vehicleId}/service-logs/${serviceLogId}`, entry);
 }
+
+export function updateVehicleStatus(vehicleId, status) {
+  return apiClient.patch(`vehicle/vehicles/${vehicleId}/status`, { status });
+}

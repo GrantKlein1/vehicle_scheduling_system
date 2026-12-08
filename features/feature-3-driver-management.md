@@ -91,7 +91,7 @@ A system admin is `system_admin`. A legacy `admin` session is a system admin. An
 - **FR-006:** Every input string MUST be trimmed. A required string that is missing, empty, or whitespace-only MUST be rejected with HTTP `400`.
 - **FR-007:** A request with no token MUST return HTTP `401` with `{ "message": "Unauthorized! No token provided." }`. A request with an invalid or expired token MUST return HTTP `401` with `{ "message": "Unauthorized! Invalid or expired token." }`. A visitor with no session who opens `/driver` MUST be redirected to `/login`. A signed-in `requestor` who opens `/driver` MUST be redirected to home. A signed-in `area_admin` who opens `/driver` MUST stay on the driver list.
 - **FR-008:** `GET /api/driver/drivers` MUST order drivers by `lastName` ascending, then `firstName` ascending, then `id` ascending. A system admin or an `area_admin` MUST receive every driver, including `expired`. A `maintenance` user or `requestor` MUST receive only drivers whose status is `valid` after the list refreshes stored status. An `expired` driver MUST NOT appear in that response.
-- **FR-009:** `firstName`, `lastName`, `driverLicenseNumber`, `insuranceProvider`, and `insuranceNumber` MUST be required strings. `lastName` MUST be at most 50 characters. A missing or blank value MUST return HTTP `400`. A `lastName` longer than 50 characters MUST return HTTP `400` with `{ "message": "Last Name cannot exceed 50 characters." }`. `lastName` is not unique. `status` MUST be `valid` or `expired` and MUST be set from `approvedDate`, not from the request. It is `valid` before the calendar date one year after `approvedDate`, and `expired` on that anniversary and after. A `status` in the body MUST be ignored. Listing drivers, and startup, MUST store the current status when a saved row is out of date.
+- **FR-009:** `firstName`, `lastName`, `driverLicenseNumber`, `insuranceProvider`, and `insuranceNumber` MUST be required strings. `lastName` MUST be at most 50 characters. A missing or blank value MUST return HTTP `400`. A `lastName` longer than 50 characters MUST return HTTP `400` with `{ "message": "Last Name cannot exceed 50 characters." }`. `lastName` is not unique. `status` MUST be `valid` or `expired` and MUST be set from `approvedDate` and `driverLicenseExpDate`, not from the request. It is `expired` on the calendar date one year after `approvedDate` and after, and `expired` when `driverLicenseExpDate` is before today. It stays `valid` on the license expiration date itself when the approval anniversary has not been reached. A `status` in the body MUST be ignored. Listing drivers, and startup, MUST store the current status when a saved row is out of date.
 - **FR-010:** `driverLicenseExpDate` and `approvedDate` MUST be required real calendar dates in `YYYY-MM-DD` form. A missing or invalid date MUST return HTTP `400`.
 - **FR-011:** `POST /api/driver/drivers` MUST return HTTP `201` and the saved driver, including `id`, and MUST NOT include `userId`. `PUT /api/driver/drivers/:driverId` MUST return HTTP `200` with `{ "message": "Driver was updated successfully." }`. `DELETE /api/driver/drivers/:driverId` MUST return HTTP `200` with `{ "message": "Driver was deleted successfully." }`. Update and delete of an id that does not exist MUST return HTTP `404` with `{ "message": "Driver with id=<driverId> not found." }`.
 - **FR-012:** This feature MUST add **Driver** to the existing `MenuBar` for a system admin, an `area_admin`, and `maintenance`, with path `/driver`. Allowed roles are `admin`, `system_admin`, `area_admin`, and `maintenance`. It MUST NOT create a second `MenuBar`. **Driver** MUST be hidden when there is no session and hidden for `requestor`.
@@ -252,7 +252,7 @@ Route name `drivers`, path `/driver`. One view, `Drivers.vue`. Create, edit, and
 **Add Driver dialog**
 
 - **Add Driver** opens the dialog. Title: **Add Driver**.
-- Fields: **First Name**, **Last Name**, **Driver License Number**, **Driver License Expiration Date**, **Insurance Provider**, **Insurance Number**, and **Approved Date**. The two date fields are dates. Status is not a field. The dialog says status is set from the approved date and becomes expired one year later.
+- Fields: **First Name**, **Last Name**, **Driver License Number**, **Driver License Expiration Date**, **Insurance Provider**, **Insurance Number**, and **Approved Date**. The two date fields are dates. Status is not a field. The dialog says status is set from the approved date and the license expiration date. It becomes expired one year after approval, or after the license expiration date.
 - A required field left blank shows **Required field** and does not call the API.
 - Action: **Save**.
 - On success: the new driver appears in the table and the screen shows the snackbar **`Driver added successfully!`**
@@ -426,6 +426,22 @@ Route name `drivers`, path `/driver`. One view, `Drivers.vue`. Create, edit, and
 - **When** I send `POST /api/driver/drivers` with a valid driver body whose `approvedDate` is today and whose `status` is `expired`
 - **Then** the API returns `201`
 - **And** the saved driver has `status` `valid`
+
+#### Scenario: Driver status expires when the license expiration date has passed
+- **Given** I am signed in as a system admin
+- **When** I send `POST /api/driver/drivers` with a valid driver body whose `approvedDate` is today and whose `driverLicenseExpDate` is `2020-01-01`
+- **Then** the API returns `201`
+- **And** the saved driver has `status` `expired`
+- **When** I send `POST /api/driver/drivers` with a valid driver body whose `approvedDate` is today and whose `driverLicenseExpDate` is today
+- **Then** the API returns `201`
+- **And** the saved driver has `status` `valid`
+
+#### Scenario: Listing drivers refreshes a status when the license expiration date has passed
+- **Given** I am signed in as a system admin
+- **And** a driver exists with `status` `valid`, an `approvedDate` of today, and a `driverLicenseExpDate` of `2020-01-01`
+- **When** I send `GET /api/driver/drivers`
+- **Then** the API returns `200`
+- **And** that driver's `status` is `expired`
 
 #### Scenario: Listing drivers refreshes a status that has reached its anniversary
 - **Given** I am signed in as a system admin
@@ -633,6 +649,8 @@ Each Gherkin scenario above maps to at least one automated test. A system admin 
 | US-3.2 | Create with an invalid expiration date is rejected | `backend/tests/drivers.test.js` | `Create with an invalid expiration date is rejected` |
 | US-3.2 | Supplied status is ignored | `backend/tests/drivers.test.js` | `Supplied status is ignored` |
 | US-3.2 | Driver status expires one year after the approved date | `backend/tests/drivers.test.js` | `Driver status expires one year after the approved date` |
+| US-3.2 | Driver status expires when the license expiration date has passed | `backend/tests/drivers.test.js` | `Driver status expires when the license expiration date has passed` |
+| US-3.2 | Listing drivers refreshes a status when the license expiration date has passed | `backend/tests/drivers.test.js` | `Listing drivers refreshes a status when the license expiration date has passed` |
 | US-3.2 | Listing drivers refreshes a status that has reached its anniversary | `backend/tests/drivers.test.js` | `Listing drivers refreshes a status that has reached its anniversary` |
 | US-3.2 | Two drivers may share a last name | `backend/tests/drivers.test.js` | `Two drivers may share a last name` |
 | US-3.2 | Supplied userId is ignored | `backend/tests/drivers.test.js` | `Supplied userId is ignored` |

@@ -5,6 +5,7 @@
 import request from "supertest";
 import app from "../server.js";
 import db from "../app/models/index.js";
+import { refreshReservationStatuses } from "../app/services/reservationQueries.js";
 import {
   createArea,
   createSession,
@@ -333,6 +334,49 @@ describe("Feature 6 — Reservation Management", () => {
 
       expect(res.status).toBe(400);
       expect(res.body.message).toBe("Driver is not approved to drive this vehicle type.");
+    });
+
+    it("A reservation can assign more than one driver", async () => {
+      const { token } = await signIn("requestor");
+      const vehicle = await createTestVehicle({ category: "Van" });
+      const sam = await createTestDriver({
+        firstName: "Sam",
+        lastName: "Driver",
+        approvedCategories: "Van",
+      });
+      const alex = await createTestDriver({
+        firstName: "Alex",
+        lastName: "Smith",
+        approvedCategories: "Van,Car",
+      });
+
+      const res = await authed(token).post("/vehicleScheduling/reservations").send({
+        vehicleId: vehicle.id,
+        destinationName: "Edmond High School",
+        start: "2026-11-02 08:00",
+        end: "2026-11-02 12:00",
+        driverIds: [sam.id, alex.id, sam.id],
+      });
+
+      expect(res.status).toBe(201);
+      expect(res.body.drivers.map((driver) => driver.name)).toEqual(["Sam Driver", "Alex Smith"]);
+      expect(res.body.driverName).toBe("Sam Driver, Alex Smith");
+
+      const expired = await createTestDriver({
+        firstName: "Old",
+        lastName: "Expired",
+        status: "expired",
+        approvedCategories: "Van",
+      });
+      const rejected = await authed(token).post("/vehicleScheduling/reservations").send({
+        vehicleId: vehicle.id,
+        destinationName: "Edmond High School",
+        start: "2026-11-03 08:00",
+        end: "2026-11-03 12:00",
+        driverIds: [sam.id, expired.id],
+      });
+      expect(rejected.status).toBe(400);
+      expect(rejected.body.message).toBe("This driver is expired.");
     });
   });
 
@@ -710,15 +754,110 @@ describe("Feature 6 — Reservation Management", () => {
       const { token: reqToken } = await signIn("requestor");
       const { token: maintToken } = await signIn("maintenance");
       const area = await createArea("Athletics");
-      const vehicle = await createTestVehicle({ areaAssigned: area.name });
+      const vehicle = await createTestVehicle({ areaAssigned: area.name, status: "available" });
+      const checkedOut = await createTestVehicle({
+        areaAssigned: area.name,
+        make: "Chevy",
+        model: "Tahoe",
+        status: "checked_out",
+      });
+      const inRepair = await createTestVehicle({
+        areaAssigned: area.name,
+        make: "Dodge",
+        model: "Caravan",
+        status: "in_repair",
+      });
+      const outOfService = await createTestVehicle({
+        areaAssigned: area.name,
+        make: "Toyota",
+        model: "Sienna",
+        status: "out_of_service",
+      });
 
       const res = await authed(reqToken).get("/vehicleScheduling/reservations/options");
       expect(res.status).toBe(200);
       expect(res.body.vehicles.some((v) => v.id === vehicle.id)).toBe(true);
+      expect(res.body.vehicles.some((v) => v.id === checkedOut.id)).toBe(true);
+      expect(res.body.vehicles.some((v) => v.id === inRepair.id)).toBe(false);
+      expect(res.body.vehicles.some((v) => v.id === outOfService.id)).toBe(false);
       expect(res.body.areas.some((a) => a.name === area.name)).toBe(true);
 
       const maintRes = await authed(maintToken).get("/vehicleScheduling/reservations/options");
       expect(maintRes.status).toBe(403);
+    });
+
+    it("Reservation options filter out vehicles booked during the requested window unless excluded", async () => {
+      const { token: reqToken, user } = await signIn("requestor");
+      const booked = await createTestVehicle({ make: "Ford", model: "Transit" });
+      const free = await createTestVehicle({ make: "Chevy", model: "Malibu", category: "Car" });
+
+      const existing = await db.reservation.create({
+        requestorId: user.id,
+        vehicleId: booked.id,
+        vehicleName: "2022 Ford Transit",
+        destinationName: "Norman",
+        start: new Date("2026-11-10T10:00:00Z"),
+        end: new Date("2026-11-10T14:00:00Z"),
+        status: "approved",
+      });
+
+      const windowRes = await authed(reqToken).get(
+        "/vehicleScheduling/reservations/options?start=2026-11-10T11:00:00Z&end=2026-11-10T13:00:00Z"
+      );
+      expect(windowRes.status).toBe(200);
+      expect(windowRes.body.vehicles.map((v) => v.id)).toEqual([free.id]);
+
+      const reassignRes = await authed(reqToken).get(
+        `/vehicleScheduling/reservations/options?start=2026-11-10T11:00:00Z&end=2026-11-10T13:00:00Z&excludeReservationId=${existing.id}`
+      );
+      expect(reassignRes.status).toBe(200);
+      expect(reassignRes.body.vehicles.map((v) => v.id).sort()).toEqual([booked.id, free.id].sort());
+    });
+
+    it("Rejects creating or reassigning a reservation with an in_repair or out_of_service vehicle", async () => {
+      const { token: reqToken, user } = await signIn("requestor");
+      const { token: adminToken } = await signIn("system_admin");
+      const available = await createTestVehicle({ status: "available" });
+      const inRepair = await createTestVehicle({ make: "Dodge", model: "Caravan", status: "in_repair" });
+      const outOfService = await createTestVehicle({
+        make: "Toyota",
+        model: "Sienna",
+        status: "out_of_service",
+      });
+
+      const createRepair = await authed(reqToken).post("/vehicleScheduling/reservations").send({
+        vehicleId: inRepair.id,
+        destinationName: "Tulsa",
+        start: "2026-11-12T08:00:00Z",
+        end: "2026-11-12T12:00:00Z",
+      });
+      expect(createRepair.status).toBe(400);
+      expect(createRepair.body.message).toBe("This vehicle is not available for reservation.");
+
+      const createOut = await authed(reqToken).post("/vehicleScheduling/reservations").send({
+        vehicleId: outOfService.id,
+        destinationName: "Tulsa",
+        start: "2026-11-12T08:00:00Z",
+        end: "2026-11-12T12:00:00Z",
+      });
+      expect(createOut.status).toBe(400);
+      expect(createOut.body.message).toBe("This vehicle is not available for reservation.");
+
+      const reservation = await db.reservation.create({
+        requestorId: user.id,
+        vehicleId: available.id,
+        vehicleName: "2022 Ford Transit",
+        destinationName: "Tulsa",
+        start: new Date("2026-11-12T08:00:00Z"),
+        end: new Date("2026-11-12T12:00:00Z"),
+        status: "pending",
+      });
+
+      const reassignOut = await authed(adminToken)
+        .put(`/vehicleScheduling/reservations/${reservation.id}/vehicles`)
+        .send({ vehicleIds: [outOfService.id] });
+      expect(reassignOut.status).toBe(400);
+      expect(reassignOut.body.message).toBe("This vehicle is not available for reservation.");
     });
   });
 
@@ -896,6 +1035,171 @@ describe("Feature 6 — Reservation Management", () => {
         .send({ vehicleId: other.id });
       expect(adminChange.status).toBe(400);
       expect(adminChange.body.message).toBe("This reservation's vehicles cannot be changed.");
+    });
+  });
+
+  describe("In Progress and Completed reservation statuses", () => {
+    it("Cannot cancel or reassign vehicles on an in_progress or completed reservation", async () => {
+      const { token: sysToken } = await signIn("system_admin");
+      const { token: reqToken, user: requestor } = await signIn("requestor");
+      const vehicle = await createTestVehicle();
+      const otherVehicle = await createTestVehicle({ make: "Chevy", model: "Malibu", year: 2023 });
+
+      const inProgress = await db.reservation.create({
+        requestorId: requestor.id,
+        vehicleId: vehicle.id,
+        vehicleName: "2022 Ford Transit",
+        destinationName: "Field Trip",
+        start: new Date("2026-11-02T08:00:00Z"),
+        end: new Date("2026-11-02T12:00:00Z"),
+        areaName: "Athletics",
+        status: "in_progress",
+      });
+
+      const completed = await db.reservation.create({
+        requestorId: requestor.id,
+        vehicleId: vehicle.id,
+        vehicleName: "2022 Ford Transit",
+        destinationName: "Past Trip",
+        start: new Date("2026-11-01T08:00:00Z"),
+        end: new Date("2026-11-01T12:00:00Z"),
+        areaName: "Athletics",
+        status: "completed",
+      });
+
+      const cancelInProgress = await authed(reqToken).post(
+        `/vehicleScheduling/reservations/${inProgress.id}/cancel`
+      );
+      expect(cancelInProgress.status).toBe(400);
+      expect(cancelInProgress.body.message).toBe("This reservation cannot be cancelled.");
+
+      const cancelCompleted = await authed(sysToken).post(
+        `/vehicleScheduling/reservations/${completed.id}/cancel`
+      );
+      expect(cancelCompleted.status).toBe(400);
+      expect(cancelCompleted.body.message).toBe("This reservation cannot be cancelled.");
+
+      const reassignInProgress = await authed(sysToken)
+        .put(`/vehicleScheduling/reservations/${inProgress.id}/vehicles`)
+        .send({ vehicleId: otherVehicle.id });
+      expect(reassignInProgress.status).toBe(400);
+      expect(reassignInProgress.body.message).toBe("This reservation's vehicles cannot be changed.");
+
+      const reassignCompleted = await authed(sysToken)
+        .put(`/vehicleScheduling/reservations/${completed.id}/vehicles`)
+        .send({ vehicleId: otherVehicle.id });
+      expect(reassignCompleted.status).toBe(400);
+      expect(reassignCompleted.body.message).toBe("This reservation's vehicles cannot be changed.");
+    });
+
+    it("In-progress reservations block vehicle availability, while completed reservations do not", async () => {
+      const { token, user } = await signIn("requestor");
+      const vehicle = await createTestVehicle();
+
+      const inProgress = await db.reservation.create({
+        requestorId: user.id,
+        vehicleId: vehicle.id,
+        vehicleName: "2022 Ford Transit",
+        destinationName: "Active Trip",
+        start: new Date("2026-11-05T08:00:00Z"),
+        end: new Date("2026-11-05T12:00:00Z"),
+        status: "in_progress",
+      });
+
+      const blocked = await authed(token).post("/vehicleScheduling/reservations").send({
+        vehicleId: vehicle.id,
+        destinationName: "Overlap Trip",
+        start: "2026-11-05T09:00:00Z",
+        end: "2026-11-05T11:00:00Z",
+      });
+      expect(blocked.status).toBe(400);
+      expect(blocked.body.message).toBe(
+        "The requested vehicle is not available for the selected dates."
+      );
+
+      await inProgress.update({ status: "completed" });
+
+      const allowed = await authed(token).post("/vehicleScheduling/reservations").send({
+        vehicleId: vehicle.id,
+        destinationName: "After Completion",
+        start: "2026-11-05T09:00:00Z",
+        end: "2026-11-05T11:00:00Z",
+      });
+      expect(allowed.status).toBe(201);
+      expect(allowed.body.status).toBe("pending");
+    });
+
+    it("refreshReservationStatuses advances approved reservations and cancels pending reservations whose start has passed", async () => {
+      const { user } = await signIn("requestor");
+      const vehicle = await createTestVehicle();
+
+      const approvedActive = await db.reservation.create({
+        requestorId: user.id,
+        vehicleId: vehicle.id,
+        vehicleName: "2022 Ford Transit",
+        destinationName: "Now Active",
+        start: new Date("2026-11-02T08:00:00Z"),
+        end: new Date("2026-11-02T12:00:00Z"),
+        status: "approved",
+      });
+      const approvedPast = await db.reservation.create({
+        requestorId: user.id,
+        vehicleId: vehicle.id,
+        vehicleName: "2022 Ford Transit",
+        destinationName: "Already Ended",
+        start: new Date("2026-11-01T08:00:00Z"),
+        end: new Date("2026-11-01T12:00:00Z"),
+        status: "approved",
+      });
+      const pendingPast = await db.reservation.create({
+        requestorId: user.id,
+        vehicleId: vehicle.id,
+        vehicleName: "2022 Ford Transit",
+        destinationName: "Still Pending",
+        start: new Date("2026-11-01T08:00:00Z"),
+        end: new Date("2026-11-01T12:00:00Z"),
+        status: "pending",
+      });
+      const pendingFuture = await db.reservation.create({
+        requestorId: user.id,
+        vehicleId: vehicle.id,
+        vehicleName: "2022 Ford Transit",
+        destinationName: "Still Upcoming",
+        start: new Date("2026-11-05T08:00:00Z"),
+        end: new Date("2026-11-05T12:00:00Z"),
+        status: "pending",
+      });
+      const deniedPast = await db.reservation.create({
+        requestorId: user.id,
+        vehicleId: vehicle.id,
+        vehicleName: "2022 Ford Transit",
+        destinationName: "Denied Past",
+        start: new Date("2026-11-01T08:00:00Z"),
+        end: new Date("2026-11-01T12:00:00Z"),
+        status: "denied",
+      });
+      const cancelledPast = await db.reservation.create({
+        requestorId: user.id,
+        vehicleId: vehicle.id,
+        vehicleName: "2022 Ford Transit",
+        destinationName: "Cancelled Past",
+        start: new Date("2026-11-01T08:00:00Z"),
+        end: new Date("2026-11-01T12:00:00Z"),
+        status: "cancelled",
+      });
+
+      await refreshReservationStatuses(new Date("2026-11-02T10:00:00Z"));
+      expect((await db.reservation.findByPk(approvedActive.id)).status).toBe("in_progress");
+      expect((await db.reservation.findByPk(approvedPast.id)).status).toBe("completed");
+      expect((await db.reservation.findByPk(pendingPast.id)).status).toBe("cancelled");
+      expect((await db.reservation.findByPk(pendingFuture.id)).status).toBe("pending");
+      expect((await db.reservation.findByPk(deniedPast.id)).status).toBe("denied");
+      expect((await db.reservation.findByPk(cancelledPast.id)).status).toBe("cancelled");
+
+      await refreshReservationStatuses(new Date("2026-11-02T13:00:00Z"));
+      expect((await db.reservation.findByPk(approvedActive.id)).status).toBe("completed");
+      expect((await db.reservation.findByPk(pendingPast.id)).status).toBe("cancelled");
+      expect((await db.reservation.findByPk(pendingFuture.id)).status).toBe("pending");
     });
   });
 });

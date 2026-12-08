@@ -371,17 +371,20 @@ describe("Feature 9 — AI Assistant", () => {
       wrapper = await mountApp({ user: maintenance, open: true });
 
       expect(buttonByText(wrapper, "I want to make a reservation")).toBeUndefined();
+      expect(buttonByText(wrapper, "What service requests are open?")).toBeTruthy();
       expect(buttonByText(wrapper, "Which vehicles are available?")).toBeTruthy();
       expect(buttonByText(wrapper, "Which vehicles are in repair?")).toBeTruthy();
       expect(wrapper.find(".trip-form").exists()).toBe(false);
     });
 
-    it("Area admin suggestions include the fleet and booking", async () => {
+    it("Area admin suggestions include the fleet, management queries, and booking", async () => {
       wrapper = await mountApp({
         user: { ...requestor, role: "area_admin", areaId: 5, areaName: "Athletics" },
         open: true,
       });
 
+      expect(buttonByText(wrapper, "What's on the schedule this week?")).toBeTruthy();
+      expect(buttonByText(wrapper, "What service requests are open?")).toBeTruthy();
       expect(buttonByText(wrapper, "Which vehicles are available?")).toBeTruthy();
       expect(buttonByText(wrapper, "Who can drive a van?")).toBeTruthy();
       expect(buttonByText(wrapper, "I want to make a reservation")).toBeTruthy();

@@ -31,6 +31,21 @@ vi.mock("../src/services/vehicleServices.js", () => ({
   updateServiceComment: vi.fn(),
 }));
 
+vi.mock("../src/services/adminServices.js", () => ({
+  getMaintenanceOverview: vi.fn().mockResolvedValue({ vehicles: [] }),
+  getManagementSchedule: vi.fn().mockResolvedValue({
+    vehicles: [],
+    pendingReservations: [],
+    calendarReservations: [],
+  }),
+  updateServiceRequest: vi.fn(),
+  updateVehicleStatus: vi.fn(),
+}));
+
+vi.mock("../src/services/reservationServices.js", () => ({
+  getReservationOptions: vi.fn().mockResolvedValue({ data: { vehicles: [], areas: [] } }),
+}));
+
 const ford = {
   id: 4,
   category: "Truck",
@@ -127,8 +142,15 @@ async function clickControl(label) {
   if (!control) {
     throw new Error(`Missing control ${label}`);
   }
+  const href = control.getAttribute("href");
   control.click();
   await flushPromises();
+  if (href && href.startsWith("/")) {
+    const path = href.split("?")[0];
+    await vi.waitFor(() => {
+      expect(router.currentRoute.value.path).toBe(path);
+    });
+  }
 }
 
 async function clickDialogButton(label) {
@@ -774,7 +796,7 @@ describe("Feature 2 — Vehicle Management", () => {
       await router.push("/vehicle");
       await router.isReady();
 
-      expect(router.currentRoute.value.name).toBe("home");
+      expect(router.currentRoute.value.name).toBe("reservations");
     });
   });
 

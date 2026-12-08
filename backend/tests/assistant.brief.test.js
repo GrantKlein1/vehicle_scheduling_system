@@ -94,8 +94,8 @@ describe("Feature 9 — Assistant desk brief", () => {
 
     await createReservation(jane, vehicle, {
       status: "pending",
-      start: new Date("2020-01-01T10:00:00.000Z"),
-      end: new Date("2020-01-01T12:00:00.000Z"),
+      start: new Date("2026-11-20T10:00:00.000Z"),
+      end: new Date("2026-11-20T12:00:00.000Z"),
     });
     const janeUpcoming = await createReservation(jane, vehicle, {
       status: "approved",
@@ -210,5 +210,6 @@ describe("Feature 9 — Assistant desk brief", () => {
     }
 
     expect(info).toHaveBeenCalledWith(expect.stringMatching(/^assistant brief userId=\d+ role=maintenance status=200$/));
+    expect(res.body.openServiceRequestCount).toBe(0);
   });
 });

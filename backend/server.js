@@ -5,6 +5,7 @@ import morgan from "morgan";
 import db from "./app/models/index.js";
 import logger from "./app/config/logger.js";
 import { refreshDriverStatuses } from "./app/controllers/driver.controller.js";
+import { refreshReservationStatuses } from "./app/services/reservationQueries.js";
 
 const shouldAlterSchema =
   process.env.SEQUELIZE_SYNC_ALTER === "true" ||
@@ -19,7 +20,9 @@ if (process.env.NODE_ENV !== "test") {
     .then(async () => {
       await db.prepareAdminTypes();
       await db.backfillVehicleStatuses();
+      await db.backfillServiceRequestColumns();
       await refreshDriverStatuses();
+      await refreshReservationStatuses();
       if (syncOptions.alter) {
         logger.info("Database sync completed with alter: true.");
       }

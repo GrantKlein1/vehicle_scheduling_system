@@ -2,6 +2,7 @@
 import { onBeforeUnmount, onMounted, ref } from "vue";
 import { useRouter } from "vue-router";
 import { loginWithGoogle } from "../services/authServices.js";
+import { homeRouteForUser } from "../config/roles.js";
 import { setCurrentUser } from "../config/session.js";
 
 const router = useRouter();
@@ -25,7 +26,7 @@ async function completeGoogleSignIn(credential) {
   try {
     const response = await loginWithGoogle(credential);
     setCurrentUser(response.data);
-    await router.push({ name: "home" });
+    await router.push(homeRouteForUser(response.data));
   } catch (error) {
     errorMessage.value = error.response?.data?.message || "Google sign-in failed";
   } finally {

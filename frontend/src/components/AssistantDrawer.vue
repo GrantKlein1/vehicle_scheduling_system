@@ -42,15 +42,17 @@ const suggestions = computed(() => {
   const role = currentUser.value?.role;
   if (role === "maintenance") {
     return [
-      "Which vehicles are available?",
+      "What service requests are open?",
       "Which vehicles are in repair?",
+      "Which vehicles are available?",
       "Who are the valid drivers?",
-      "List the destinations",
     ];
   }
   if (FLEET_ROLES.has(role)) {
     return [
       "What's still pending?",
+      "What's on the schedule this week?",
+      "What service requests are open?",
       "Which vehicles are available?",
       "Who can drive a van?",
       "I want to make a reservation",
@@ -66,10 +68,10 @@ const suggestions = computed(() => {
 const emptyCopy = computed(() => {
   const role = currentUser.value?.role;
   if (role === "maintenance") {
-    return "Fleet, valid drivers, and destinations. Booked trips are not on your clipboard, and I will not pretend they are.";
+    return "Fleet, open service requests, valid drivers, and destinations. Booked trips are not on your clipboard, and I will not pretend they are.";
   }
   if (FLEET_ROLES.has(role)) {
-    return "Ask about trips in your scope or the fleet. I check the records. I do not freelance.";
+    return "Ask about pending approvals, the weekly schedule, service requests, or the fleet in your scope. I check the records. I do not freelance.";
   }
   return "Ask about your trips. I answer from the records, briefly, and with very little cheer.";
 });
@@ -167,9 +169,18 @@ function askSuggestion(text) {
 
 function deskMessage(data) {
   if (!data || typeof data !== "object") return "";
+  const openServiceCount = Number(data.openServiceRequestCount) || 0;
+  const serviceLabel =
+    openServiceCount > 0
+      ? ` ${openServiceCount} open service ${openServiceCount === 1 ? "request" : "requests"}.`
+      : "";
   if (isMaintenance.value) {
     const rows = Array.isArray(data.repair) ? data.repair : [];
-    if (rows.length === 0) return "Today's desk: no vehicles in repair or out of service.";
+    if (rows.length === 0) {
+      return openServiceCount > 0
+        ? `Today's desk: no vehicles in repair or out of service.${serviceLabel}`
+        : "Today's desk: no vehicles in repair or out of service.";
+    }
     const names = rows
       .slice(0, 3)
       .map((row) => {
@@ -178,20 +189,20 @@ function deskMessage(data) {
       })
       .join(", ");
     const extra = rows.length > 3 ? `, and ${rows.length - 3} more` : "";
-    return `Today's desk: ${names}${extra}.`;
+    return `Today's desk: ${names}${extra}.${serviceLabel}`;
   }
   const pending = Number(data.pendingCount) || 0;
   const pendingLabel = pending === 1 ? "1 pending" : `${pending} pending`;
   const upcoming = Array.isArray(data.upcoming) ? data.upcoming : [];
   if (upcoming.length === 0) {
-    return `Today's desk: ${pendingLabel}. No trips start in the next 24 hours.`;
+    return `Today's desk: ${pendingLabel}. No trips start in the next 24 hours.${serviceLabel}`;
   }
   const first = upcoming
     .slice(0, 2)
     .map((trip) => `${trip.destinationName} · ${trip.vehicleName}`)
     .join("; ");
   const extra = upcoming.length > 2 ? `, and ${upcoming.length - 2} more` : "";
-  return `Today's desk: ${pendingLabel}. Next 24 hours: ${first}${extra}.`;
+  return `Today's desk: ${pendingLabel}. Next 24 hours: ${first}${extra}.${serviceLabel}`;
 }
 
 async function loadDeskBrief() {

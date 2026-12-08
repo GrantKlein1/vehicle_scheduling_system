@@ -19,12 +19,12 @@ They do **not** authorize new scope — implement only from `features/feature-*.
 | Only an `@eagles.oc.edu` Google account can finish sign-in | `verifyGoogleCredential` rejects other emails with `401` | Feature 1 |
 | Sign-in finds a user by `googleSub`, then by email | `POST /vehicle-t4/login` | Feature 1 |
 | No matching user creates a `requestor` and returns `201` | Login controller | Feature 1 |
-| An existing user, including a seeded system admin or maintenance user, is reused and returns `200` | Login controller | Feature 1 |
+| An existing user is reused and returns `200` | Login controller | Feature 1 |
 | A null `googleSub` is set from the Google credential; an existing `googleSub` is left in place | Login controller | Feature 1 |
 | `fName` and `lName` are updated from the Google profile on every successful sign-in | Login controller | Feature 1 |
 | Email is set from Google only for a new user. An existing email is not replaced | Login controller | Feature 1 |
 | A client-supplied `role`, `areaId`, or `areaName` is ignored. Sign-in does not change `role` except the legacy rewrite below | Login controller writes `requestor` and `areaId` null only on create | Feature 1 |
-| Seeded `admin@eagles.oc.edu` (`system_admin`) and `maint@eagles.oc.edu` are inserted when missing. Existing rows are left as they are | `db.prepareAdminTypes()` after sync, outside tests | Feature 1 |
+| Placeholder users `admin@eagles.oc.edu` and `maint@eagles.oc.edu` are removed on startup. `admin@eagles.oc.edu` stays when that person is the only system admin | `db.removeSeededRoleUsers()` inside `prepareAdminTypes` | Feature 1 |
 | Placeholder areas `Athletics`, `Support Central`, and `Maintenance` are inserted when the name is missing | `db.seedAreas()` inside `prepareAdminTypes` | Admin types |
 | A stored `role` of `admin` becomes `system_admin` with `areaId` null | `migrateLegacyAdmins` on startup, and again on that user's next sign-in | Admin types |
 | `system_admin` has the access the old `admin` role had. `area_admin` is assigned to one existing area and is not a full-access admin | `isSystemAdmin`, `isAnyAdmin`, `canAccessArea` | Admin types |
@@ -71,9 +71,13 @@ They do **not** authorize new scope — implement only from `features/feature-*.
 | A signed-out menu and a `requestor` menu do not show **Destination**. Hiding the item does not block a requestor from `/destination` | `MenuBar` and router | Feature 4 |
 | `/destination` without a session redirects to `login`. A signed-in user, including a `requestor` and an `area_admin`, stays on the destination list | Router `beforeEach` | Feature 4 |
 | **Area** is in `MenuBar` for `admin` and `system_admin`, and opens `/area`. Non-system-admin users do not see this menu item | `MenuBar` | Feature 5 |
+| **Users** is in `MenuBar` for `admin`, `system_admin`, and `area_admin`, and opens `/users`. It is the item after **Management**. `requestor`, `maintenance`, and signed-out users do not see this item | `MenuBar` | Feature 10 |
+| `/users` without a session redirects to `login`. A signed-in system admin, legacy `admin`, or `area_admin` stays on `users`. A signed-in `maintenance` user is redirected to `management`. A signed-in `requestor` is redirected to `reservations` | Router `beforeEach` | Feature 10 |
 | `/area` without a session redirects to `login`. A signed-in user who is not a system admin (`area_admin`, `maintenance`, `requestor`) is redirected to `home` | Router `beforeEach` | Feature 5 |
 | **Reservation** is in `MenuBar` for `requestor`, `area_admin`, `admin`, and `system_admin`, and opens `/reservations`. `maintenance` and signed-out users do not see this item | `MenuBar` | Feature 6 |
 | `/reservations` without a session redirects to `login`. A signed-in `maintenance` user is redirected to `home` | Router `beforeEach` | Feature 6 |
+| **Management** is the first `MenuBar` item for `admin`, `system_admin`, `area_admin`, and `maintenance`, and opens `/management` (`/admin` redirects to `/management`). **Users** follows it for system admins and area admins. The remaining items stay **Vehicle**, **Destination**, **Driver**, **Area**, **Reservation**. `requestor` and signed-out users do not see **Management** | `MenuBar` and router | Feature 8 |
+| `system_admin` and `area_admin` see **Pending Approvals** (soonest to latest, area-scoped for `area_admin`), **Weekly Calendar** (7-day Sun–Sat), and **Maintenance** tabs. `maintenance` sees only the **Maintenance** tab across all vehicles | `Management.vue` and `/api/management/*` | Feature 8 |
 
 ## Vehicles
 
@@ -114,7 +118,7 @@ They do **not** authorize new scope — implement only from `features/feature-*.
 | The driver list is ordered by last name, then first name, then id. `lastName` is not unique and is at most 50 characters | `GET /api/driver/drivers` and driver validation | Feature 3 |
 | Required strings are trimmed. A missing, empty, or whitespace-only required string is rejected. A `lastName` longer than 50 characters returns `Last Name cannot exceed 50 characters.` | Driver create/update | Feature 3 |
 | `driverLicenseExpDate` and `approvedDate` must be real `YYYY-MM-DD` dates | Driver create/update | Feature 3 |
-| A driver status is `valid` or `expired`, set from `approvedDate`. It stays `valid` until the calendar date one year later, and becomes `expired` on that anniversary. A status sent with create or update is ignored. The add and edit dialogs do not ask for a status | Driver create/update, list refresh, and `Drivers.vue` | Feature 3 |
+| A driver status is `valid` or `expired`. It becomes `expired` on the calendar date one year after `approvedDate`, and after `driverLicenseExpDate`. The license date itself stays `valid` when approval has not reached that anniversary. A status sent with create or update is ignored. The add and edit dialogs do not ask for a status | Driver create/update, list refresh, and `Drivers.vue` | Feature 3 |
 | The driver screen shows **Add Driver** for a system admin or an `area_admin`. Those roles also see a pencil (**Edit**, `mdi-pencil`) and a trash can (**Delete**, `mdi-delete`) on each row. A maintenance user sees `valid` drivers and does not see those actions | `Drivers.vue` | Feature 3 |
 | Create, edit, and delete happen in dialogs on `/driver`. A blank required field shows **Required field** and does not call the API. **Cancel** on delete leaves the driver in the list | `Drivers.vue` | Feature 3 |
 | A successful create shows the snackbar **Driver added successfully!** and the new row. A successful update or delete refreshes the table | `Drivers.vue` | Feature 3 |
@@ -150,6 +154,20 @@ They do **not** authorize new scope — implement only from `features/feature-*.
 | System admin can assign an existing user by email as an `area_admin` for that area. The user's role is set to `area_admin` and `areaId` is updated | Area controller and `Areas.vue` | Feature 5 |
 | System admin can remove an area admin from an area. The user's `areaId` is set to null and their role is reset to `requestor` | Area controller and `Areas.vue` | Feature 5 |
 
+## Users
+
+| Rule | Enforcement | Introduced |
+|------|-------------|------------|
+| Only system admins and area admins can list users or change a user's role and area. `requestor` and `maintenance` receive `403` `{ "message": "Admin role required." }` | `requireAnyAdmin` on list and update, and the `/users` router guard | Feature 10 |
+| The user list is ordered by last name, first name, then email, and includes `areaName`. `googleSub` is not returned | `GET /api/user/users` | Feature 10 |
+| A system admin can set `role` to `requestor`, `system_admin`, `area_admin`, or `maintenance`. An area admin can change a requestor or a maintenance user to `requestor`, `area_admin`, or `maintenance`, and cannot change a system admin, change an area admin, or assign `system_admin`. An `area_admin` must reference an existing area. Every other role is stored with `areaId` null | `PUT /api/user/users/:userId` | Feature 10 |
+| The edit dialog loads areas from `GET /api/user/areas` (`id` and `name`). Feature 5 area create, update, and delete stay system-admin only | User controller | Feature 10 |
+| The last system admin cannot be changed to another role or deleted | User update and delete | Feature 10 |
+| A system admin can delete another user. The caller cannot delete their own account. Sessions, reservations, and service requests that person requested are removed. A service request they closed stays, with `closedById` null | `DELETE /api/user/users/:userId` | Feature 10 |
+| An area admin can open **Users**, view the list, and edit anyone who is not a system admin. The screen hides **Delete user** and hides **Edit user** on a system admin | `Users.vue` and `MenuBar` | Feature 10 |
+| New accounts are still created by Google sign-in. The users screen does not create accounts | `Users.vue` | Feature 10 |
+| Saving your own role updates the stored session. A role other than system admin or area admin leaves `/users` for that role's home | `Users.vue` | Feature 10 |
+
 ## Reservations
 
 | Rule | Enforcement | Introduced |
@@ -158,11 +176,12 @@ They do **not** authorize new scope — implement only from `features/feature-*.
 | Required fields on submit: `vehicleId`, `destinationName`, `start`, and `end` | Form validation and controller | Feature 6 |
 | `destinationName` is trimmed and at most 255 characters | Reservation create and `draft_reservation` | Feature 6, Feature 9 |
 | `start` time cannot be in the past (`400`). `end` time must be after `start` time (`400`) | Reservation controller | Feature 6 |
-| Requested vehicle must not conflict with an overlapping `pending` or `approved` reservation | Reservation controller conflict check | Feature 6 |
-| Selected driver must be approved for the category of the requested vehicle | Driver check in controller | Feature 6 |
+| Requested vehicle must not conflict with an overlapping `pending`, `approved`, or `in_progress` reservation | Reservation controller conflict check | Feature 6 |
+| Selected drivers must be approved for every vehicle category on the reservation. An expired driver is rejected. `driverIds` assigns more than one driver; `driverName` still assigns one | Reservation create | Feature 6 |
 | Listing reservations is scoped: `requestor` sees only own reservations; `area_admin` sees reservations for their area; `system_admin` sees all reservations; `maintenance` receives `403` | `GET /vehicleScheduling/reservations` | Feature 6 |
 | System admins and authorized area admins can approve pending reservations | `POST /vehicleScheduling/reservations/:id/approve` | Feature 6 |
 | System admins and authorized area admins can deny pending reservations with a required reason | `POST /vehicleScheduling/reservations/:id/deny` | Feature 6 |
+| Approved reservations automatically advance to `in_progress` at `start` (`start <= now < end`) and `completed` at `end` (`now >= end`). A `pending` reservation is set to `cancelled` when `now >= start`. A future `pending` reservation stays `pending`. `denied` and already `cancelled` rows are unchanged | `refreshReservationStatuses` | Feature 6 |
 | Owning requestor, authorized area admin, or system admin can cancel a pending or approved reservation | `POST /vehicleScheduling/reservations/:id/cancel` | Feature 6 |
 | Non-owning requestor or area admin outside their area receives `404` for details or actions | Reservation controller | Feature 6 |
 
@@ -185,12 +204,13 @@ They do **not** authorize new scope — implement only from `features/feature-*.
 | Any signed-in role may call `POST /api/assistant/chat`. The manifest lists only the tools that role may call. A legacy `admin` receives the system-admin list | Chat gateway and `manifestForRole` | Feature 9 |
 | Replies are accurate, succinct, and a little snarky. A remark never changes a count, name, time, or status, and the prompt names only the tools on that request | System prompt | Feature 9 |
 | An empty drawer offers role-specific suggestions. **Try again** resends the last user message after a failed chat and does not duplicate that bubble | `AssistantDrawer` | Feature 9 |
-| Reservation tools use Feature 6 scope. A requestor sees their own rows, an area admin sees their `areaName`, and a system admin sees every row. Maintenance is not offered those tools and receives `403` | Tool registry | Feature 9 |
+| Reservation tools use Feature 6 scope. A requestor sees their own rows, an area admin sees their `areaName`, and a system admin sees every row. `list_reservations` accepts `order: "asc" | "desc"`. Maintenance is not offered those tools and receives `403` | Tool registry | Feature 9 |
+| `list_service_requests` is offered to `system_admin`, `area_admin` (scoped to their area's vehicles), and `maintenance` (all areas); `requestor` receives `403` | Tool registry | Feature 8, Feature 9 |
 | A reservation outside the caller's scope, including its email log, is `404` `{ "message": "Reservation not found." }` | `get_reservation` and `list_reservation_emails` | Feature 9 |
 | The assistant can draft a reservation and cannot create, approve, deny, or cancel one. Confirm uses `POST /reservations` with the session token, so the summary file and emails still run | `draft_reservation` writes nothing | Feature 9 |
 | Destination, vehicle type, and passengers come from the trip form. A chat sentence does not fill them in or open a draft card | `POST /assistant/trip` and the drawer | Feature 9 |
 | A requestor may check which vehicles are free (`id`, `name`, `category`, `passengerCapacity`, `areaAssigned`) and still cannot call `GET /api/vehicle/vehicles` | `check_vehicle_availability` | Feature 9 |
-| `in_repair`, `out_of_service`, and vehicles with an overlapping `pending` or `approved` reservation are omitted from availability. A booking that ends at the window start, or starts at the window end, does not block | Availability overlap query | Feature 9 |
+| `in_repair`, `out_of_service`, and vehicles with an overlapping `pending`, `approved`, or `in_progress` reservation are omitted from availability. A booking that ends at the window start, or starts at the window end, does not block | Availability overlap query | Feature 9 |
 | Driver, destination, vehicle, area, and email tools return allow-listed fields. License numbers, insurance numbers, VINs, email bodies, and other users' addresses are omitted. `notificationEmail` is returned only by `list_areas` | `sanitize.js` | Feature 9 |
 | Administrators see every driver. Requestors and maintenance see `valid` drivers only | `list_drivers` | Feature 9 |
 | The tool token expires in 120 seconds, uses audience `assistant-tools`, and is not a session. `authenticate` rejects it. The tool route rejects a session token | `signToolToken` and `authenticateToolToken` | Feature 9 |

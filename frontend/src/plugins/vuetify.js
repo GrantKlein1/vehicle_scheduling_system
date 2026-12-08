@@ -50,7 +50,6 @@ const vuetify = createVuetify({
     },
     VCard: {
       rounded: "lg",
-      color: "surface",
     },
     VTextField: {
       density: "comfortable",
